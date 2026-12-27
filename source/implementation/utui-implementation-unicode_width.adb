@@ -10,82 +10,42 @@ with uTUI.Implementation.Unicode_Width.Tables;
 
 package body uTUI.Implementation.Unicode_Width is
 
-   function Is_In
-     (Table     : BMP_Range_Array;
-      Character : BMP_Code_Point) return Boolean;
+   function Decode_Width (Value : Width) return uTUI.Code_Point_Width;
 
-   function Is_In
-     (Table     : Non_BMP_Range_Array;
-      Character : uTUI.Code_Point'Base) return Boolean;
+   ------------------
+   -- Decode_Width --
+   ------------------
 
-   -----------
-   -- Is_In --
-   -----------
-
-   function Is_In
-     (Table     : BMP_Range_Array;
-      Character : BMP_Code_Point) return Boolean
-   is
-      Low    : Positive_32 := Table'First;
-      High   : Positive_32 := Table'Last;
-      Middle : Positive_32;
-
+   function Decode_Width (Value : Width) return uTUI.Code_Point_Width is
    begin
-      while Low <= High loop
-         Middle := Low + (High - Low) / 2;
+      case Value is
+         when Invisible =>
+            return Invisible;
 
-         if Character < Table (Middle).First then
-            exit when Middle = Table'First;
-            High := Middle - 1;
+         when Wide =>
+            return Wide;
 
-         elsif Character > Table (Middle).Last then
-            Low := Middle + 1;
+         when Ambiguous =>
+            return Ambiguous;
 
-         else
-            return True;
-         end if;
-      end loop;
-
-      return False;
-   end Is_In;
-
-   -----------
-   -- Is_In --
-   -----------
-
-   function Is_In
-     (Table     : Non_BMP_Range_Array;
-      Character : uTUI.Code_Point'Base) return Boolean
-   is
-      Low    : Positive_32 := Table'First;
-      High   : Positive_32 := Table'Last;
-      Middle : Positive_32;
-
-   begin
-      while Low <= High loop
-         Middle := Low + (High - Low) / 2;
-
-         if Character < Table (Middle).First then
-            exit when Middle = Table'First;
-            High := Middle - 1;
-
-         elsif Character > Table (Middle).Last then
-            Low := Middle + 1;
-
-         else
-            return True;
-         end if;
-      end loop;
-
-      return False;
-   end Is_In;
+         when Reserved =>
+            return Narrow;
+      end case;
+   end Decode_Width;
 
    --------------------
    -- Terminal_Width --
    --------------------
 
    function Terminal_Width
-     (Character : uTUI.Code_Point'Base) return uTUI.Code_Point_Width is
+     (Character : uTUI.Code_Point'Base) return uTUI.Code_Point_Width
+   is
+      Point  : constant Unsigned_32 := Unsigned_32 (Character);
+      Low    : Natural_32 := Tables.Intervals'First;
+      High   : Natural_32 := Tables.Intervals'Last;
+      Middle : Natural_32;
+      Item   : Interval_Record;
+
    begin
       --  Fast path for ASCII printable characters
 
@@ -105,50 +65,52 @@ package body uTUI.Implementation.Unicode_Width is
          return Non_Printable;
       end if;
 
-      if Character in 16#0000# .. 16#FFFF# then
-         if Is_In
-              (uTUI.Implementation.Unicode_Width.Tables.Invisible_BMP,
-               Character)
-         then
-            return Invisible;
+      --  Only five non-narrow intervals lie above the 17-bit table.
+      --  The generator checks these ranges against the Unicode data.
 
-         elsif Is_In
-                 (uTUI.Implementation.Unicode_Width.Tables.Wide_BMP, Character)
+      if Point >= 16#2_0000# then
+         if Point in 16#2_0000# .. 16#3_FFFF#
+           and (Point and 16#FFFF#) <= 16#FFFD#
          then
             return Wide;
 
-         elsif Is_In
-                 (uTUI.Implementation.Unicode_Width.Tables.Ambiguous_BMP,
-                  Character)
+         elsif Point in 16#E_0000# .. 16#E_0FFF# then
+            return Invisible;
+
+         elsif Point >= 16#F_0000#
+           and (Point and 16#FFFF#) <= 16#FFFD#
          then
             return Ambiguous;
 
          else
             return Narrow;
          end if;
+      end if;
+
+      --  Find the first interval whose end is at least Point, or the
+      --  final interval when Point is above all interval ends.
+
+      while Low < High loop
+         Middle := Low + (High - Low) / 2;
+
+         if Point > Tables.Intervals (Middle).Last then
+            Low := Middle + 1;
+
+         else
+            High := Middle;
+         end if;
+      end loop;
+
+      Item := Tables.Intervals (Low);
+
+      --  Subtraction wraps for Point above the interval end, yielding
+      --  a result greater than any stored Distance.
+
+      if Item.Last - Point <= Item.Distance then
+         return Decode_Width (Item.Width);
 
       else
-         if Is_In
-              (uTUI.Implementation.Unicode_Width.Tables.Invisible_Non_BMP,
-               Character)
-         then
-            return Invisible;
-
-         elsif Is_In
-                 (uTUI.Implementation.Unicode_Width.Tables.Wide_Non_BMP,
-                  Character)
-         then
-            return Wide;
-
-         elsif Is_In
-                 (uTUI.Implementation.Unicode_Width.Tables.Ambiguous_Non_BMP,
-                  Character)
-         then
-            return Ambiguous;
-
-         else
-            return Narrow;
-         end if;
+         return Narrow;
       end if;
    end Terminal_Width;
 

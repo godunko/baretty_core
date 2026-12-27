@@ -69,25 +69,28 @@ is
 
 private
 
-   subtype BMP_Code_Point is uTUI.Code_Point range 0 .. 16#FFFF#;
+   subtype Code_Point_Subrange is uTUI.Unsigned_32 range 0 .. 16#1FFFF#;
+   subtype Code_Point_Distance is uTUI.Unsigned_32 range 0 .. 16#1FFF#;
 
-   type BMP_Range is record
-      First : BMP_Code_Point;
-      Last  : BMP_Code_Point;
+   type Width is (Invisible, Wide, Ambiguous, Reserved) with Size => 2;
+   for Width use (Invisible => 0, Wide => 1, Ambiguous => 2, Reserved => 3);
+
+   type Interval_Record is record
+      Last     : Code_Point_Subrange;
+      Distance : Code_Point_Distance;
+      Width    : Unicode_Width.Width;
    end record with Size => 32;
+   --  Distance from the first to the last code point (length minus one).
 
-   for BMP_Range use record
-      First at 0 range 0 .. 15;
-      Last  at 0 range 16 .. 31;
+   for Interval_Record use record
+      Last     at 0 range 0 .. 16;
+      Distance at 0 range 17 .. 29;
+      Width    at 0 range 30 .. 31;
    end record;
 
-   type Non_BMP_Range is record
-      First : uTUI.Code_Point;
-      Last  : uTUI.Code_Point;
-   end record with Size => 64;
-
-   type BMP_Range_Array is array (Positive_32 range <>) of BMP_Range;
-
-   type Non_BMP_Range_Array is array (Positive_32 range <>) of Non_BMP_Range;
+   type Packed_Interval_Array is
+     array (Natural_32 range <>) of Interval_Record
+       with Component_Size => 32, Alignment => 4;
+   --  Sorted, disjoint intervals; gaps are Narrow.
 
 end uTUI.Implementation.Unicode_Width;
