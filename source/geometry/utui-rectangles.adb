@@ -43,6 +43,21 @@ package body uTUI.Rectangles is
         and Point.Column >= Self.Left and Point.Column < Self.Right;
    end Contains;
 
+   --------------
+   -- Contains --
+   --------------
+
+   function Contains
+     (Self  : Rectangle;
+      Other : Rectangle) return Boolean is
+   begin
+      return
+        Is_Empty (Other)
+        or else
+          (Self.Top <= Other.Top and Other.Bottom <= Self.Bottom
+           and Self.Left <= Other.Left and Other.Right <= Self.Right);
+   end Contains;
+
    ---------------
    -- Intersect --
    ---------------
@@ -88,6 +103,24 @@ package body uTUI.Rectangles is
       return Self.Top >= Self.Bottom or Self.Left >= Self.Right;
    end Is_Empty;
 
+   ------------
+   -- Origin --
+   ------------
+
+   function Origin (Self : Rectangle) return uTUI.Points.Point is
+   begin
+      return (Row => Self.Top, Column => Self.Left);
+   end Origin;
+
+   ------------
+   -- Offset --
+   ------------
+
+   function Offset (Self : Rectangle) return uTUI.Vectors.Vector is
+   begin
+      return (Rows => Self.Top - 0, Columns => Self.Left - 0);
+   end Offset;
+
    ---------------
    -- Translate --
    ---------------
@@ -101,6 +134,21 @@ package body uTUI.Rectangles is
       Self.Left   := Self.Left   + Vector.Columns;
       Self.Right  := Self.Right  + Vector.Columns;
    end Translate;
+
+   -----------------
+   -- Translation --
+   -----------------
+
+   function Translation
+     (Self   : Rectangle;
+      Vector : uTUI.Vectors.Vector) return Rectangle is
+   begin
+      return
+        (Top    => Self.Top    + Vector.Rows,
+         Bottom => Self.Bottom + Vector.Rows,
+         Left   => Self.Left   + Vector.Columns,
+         Right  => Self.Right  + Vector.Columns);
+   end Translation;
 
    -----------
    -- Union --

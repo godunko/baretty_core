@@ -35,9 +35,20 @@ is
       Extent : uTUI.Extents.Extent) return Rectangle;
    --  Constructs a rectangle from the given origin point and extent.
 
+   function Origin (Self : Rectangle) return uTUI.Points.Point with Inline;
+
+   function Offset (Self : Rectangle) return uTUI.Vectors.Vector with Inline;
+
    function Contains
      (Self  : Rectangle;
       Point : uTUI.Points.Point) return Boolean;
+
+   function Contains
+     (Self  : Rectangle;
+      Other : uTUI.Rectangles.Rectangle) return Boolean;
+   --  Checks if the given rectangle is entirely contained within the current
+   --  rectangle. Returns `True` if all edges of `Other` lie within `Self`,
+   --  or `Other` is empty.
 
    procedure Translate
      (Self   : in out Rectangle;
@@ -50,6 +61,10 @@ is
    procedure Union
      (A : in out Rectangle;
       B : Rectangle);
+
+   function Translation
+     (Self   : Rectangle;
+      Vector : uTUI.Vectors.Vector) return Rectangle;
 
    function Intersection
      (A : Rectangle;
