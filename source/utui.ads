@@ -164,9 +164,16 @@ is
      (Left  : Column_Coordinate;
       Right : Column_Displacement) return Column_Coordinate;
 
+   Code_Point_First : constant := 16#00_0000#;
+   Code_Point_Last  : constant := 16#10_FFFF#;
+   Surrogate_First  : constant := 16#D800#;
+   Surrogate_Last   : constant := 16#DFFF#;
+
    type Code_Point is
-     new A0B.Types.Enumerable.Enumerable_21 range 0 .. 16#10_FFFF#
-   with Static_Predicate => Code_Point not in 16#D800# .. 16#DFFF#;
+     new A0B.Types.Enumerable.Enumerable_21
+          range Code_Point_First .. Code_Point_Last
+   with
+     Static_Predicate => Code_Point not in Surrogate_First .. Surrogate_Last;
    --  Valid Unicode code points: surrogate halves (16#D800# .. 16#DFFF#)
    --  and any code points beyond 16#10_FFFF# are not valid.
    --

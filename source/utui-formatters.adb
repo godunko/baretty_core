@@ -52,7 +52,7 @@ package body uTUI.Formatters is
       First  := Output'Last + 1;
       Status := Success;
 
-      if Zero > Unsigned_32 (Code_Point'Last) - 9 then
+      if Zero > Code_Point_Last - 9 then
          Status := Invalid_Configuration;
 
          return;
