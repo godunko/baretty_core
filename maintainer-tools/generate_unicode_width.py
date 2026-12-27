@@ -163,7 +163,7 @@ def generate(sources):
         "", "pragma Ada_2022;", "",
         "pragma Restrictions (No_Elaboration_Code);", "",
         "private package uTUI.Implementation.Unicode_Width.Tables",
-        "  with Pure", "is", "",
+        "  with Pure, SPARK_Mode", "is", "",
     ])
     classes = terminal_classes(sources)
     check_high_ranges(classes)

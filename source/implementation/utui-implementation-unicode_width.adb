@@ -8,7 +8,7 @@ pragma Restrictions (No_Elaboration_Code);
 
 with uTUI.Implementation.Unicode_Width.Tables;
 
-package body uTUI.Implementation.Unicode_Width is
+package body uTUI.Implementation.Unicode_Width with SPARK_Mode is
 
    function Decode_Width (Value : Width) return uTUI.Code_Point_Width;
 
@@ -91,6 +91,11 @@ package body uTUI.Implementation.Unicode_Width is
       --  final interval when Point is above all interval ends.
 
       while Low < High loop
+         pragma Loop_Invariant (Low in Tables.Intervals'Range);
+         pragma Loop_Invariant (High in Tables.Intervals'Range);
+         pragma Loop_Invariant (Low <= High);
+         pragma Loop_Variant (Decreases => High - Low);
+
          Middle := Low + (High - Low) / 2;
 
          if Point > Tables.Intervals (Middle).Last then

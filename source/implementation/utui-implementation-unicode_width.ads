@@ -10,7 +10,7 @@
 pragma Restrictions (No_Elaboration_Code);
 
 package uTUI.Implementation.Unicode_Width
-  with Pure
+  with Pure, SPARK_Mode
 is
 
    function Terminal_Width

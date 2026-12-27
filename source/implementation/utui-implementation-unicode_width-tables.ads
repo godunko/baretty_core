@@ -28,7 +28,7 @@ pragma Ada_2022;
 pragma Restrictions (No_Elaboration_Code);
 
 private package uTUI.Implementation.Unicode_Width.Tables
-  with Pure
+  with Pure, SPARK_Mode
 is
 
    --  Sorted, disjoint intervals below U+20000, split at 8192 points.
