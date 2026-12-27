@@ -222,11 +222,16 @@ package body uTUI.Application is
                   Frame.Clear;
                   Shell.Draw (Canvas);
                   uTUI.Implementation.ANSI_Output_Encoders.Encode
-                    (Canvas.Buffer.all, Buffer, Last => Last);
+                    (Cells   => Canvas.Buffer.all,
+                     Area    => Area,
+                     Encoded => Buffer,
+                     Last    => Last);
 
-                  Output_Active := True;
-                  uTUI.Terminal.IO.Output
-                    (Buffer, Last, On_Terminal_Output_Callbacks.Create);
+                  if Last >= Buffer'First then
+                     Output_Active := True;
+                     uTUI.Terminal.IO.Output
+                       (Buffer, Last, On_Terminal_Output_Callbacks.Create);
+                  end if;
 
                else
                   Rendering_Active := False;

@@ -7,7 +7,6 @@
 pragma Ada_2022;
 pragma Restrictions (No_Elaboration_Code);
 
-with uTUI.Rectangles;
 with uTUI.Styles.ANSI;
 
 package body uTUI.Implementation.ANSI_Output_Encoders is
@@ -157,20 +156,25 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
 
    procedure Encode
      (Cells   : uTUI.Cell_Buffers.Static_Cell_Buffer'Class;
+      Area    : uTUI.Rectangles.Rectangle;
       Encoded : out uTUI.Code_Unit_Array;
       Last    : out Natural_32)
    is
       Bounds : constant uTUI.Rectangles.Rectangle :=
-        uTUI.Cell_Buffers.Dirty_Bounds (Cells);
-      Origin : constant uTUI.Points.Point :=
-        uTUI.Cell_Buffers.Get_Origin (Cells);
-      Style  : uTUI.Styles.Cell_Style :=
-        uTUI.Cell_Buffers.Get (Cells, Origin).Style;
+        uTUI.Rectangles.Intersection
+          (uTUI.Cell_Buffers.Dirty_Bounds (Cells), Area);
+      Style  : uTUI.Styles.Cell_Style;
       Cell   : uTUI.Cell_Buffers.Cell;
 
    begin
       Last := Encoded'First - 1;
 
+      if uTUI.Rectangles.Is_Empty (Bounds) then
+         return;
+      end if;
+
+      Style :=
+        uTUI.Cell_Buffers.Get (Cells, (Bounds.Top, Bounds.Left)).Style;
       uTUI.Styles.ANSI.Encode (Style, Encoded, Last);
 
       for Row in Bounds.Top .. Bounds.Bottom - 1 loop

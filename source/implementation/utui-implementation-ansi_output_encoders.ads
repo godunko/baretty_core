@@ -8,6 +8,7 @@ pragma Restrictions (No_Elaboration_Code);
 
 with uTUI.Cell_Buffers;
 with uTUI.Points;
+with uTUI.Rectangles;
 
 package uTUI.Implementation.ANSI_Output_Encoders
   with Pure
@@ -15,8 +16,11 @@ is
 
    procedure Encode
      (Cells   : uTUI.Cell_Buffers.Static_Cell_Buffer'Class;
+      Area    : uTUI.Rectangles.Rectangle;
       Encoded : out uTUI.Code_Unit_Array;
       Last    : out uTUI.Natural_32);
+   --  Encode the intersection of Area and the dirty bounds. An empty
+   --  intersection produces no output and Last = Encoded'First - 1.
 
    procedure Encode_CUP_Cursor_Position
      (Position : uTUI.Points.Point;
