@@ -26,3 +26,5 @@ You can find Widgets Toolkit in [BareTTY: Widgets Toolkit](https://github.com/go
 ## License
 
 This project is licensed under the Apache License v2.0 with LLVM Exceptions - see the [LICENSE](LICENSE.txt) file for details.
+
+The generated Unicode data is also covered by [Unicode License V3](LICENSE-UNICODE.txt).

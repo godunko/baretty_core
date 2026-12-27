@@ -165,9 +165,24 @@ is
       Right : Column_Displacement) return Column_Coordinate;
 
    type Code_Point is
-     new A0B.Types.Enumerable.Enumerable_21 range 0 .. 16#10_FFFF#;
+     new A0B.Types.Enumerable.Enumerable_21 range 0 .. 16#10_FFFF#
+   with Static_Predicate => Code_Point not in 16#D800# .. 16#DFFF#;
+   --  Valid Unicode code points: surrogate halves (16#D800# .. 16#DFFF#)
+   --  and any code points beyond 16#10_FFFF# are not valid.
+   --
+   --  Convention: `Code_Point'Base` (and specifically `Code_Point'Base'Last`)
+   --  is used as the sentinel value for invalid or missing code points.
+   --  Values above 16#10_FFFF# represent special keys in event handling.
 
    type Code_Point_Array is array (Positive_32 range <>) of Code_Point;
+
+   type Code_Point_Width is
+     (Non_Printable, Invisible, Narrow, Ambiguous, Wide);
+   --  @enum Non_Printable  Controls, separators, and invalid scalar values
+   --  @enum Invisible      Zero column advance, including combining marks
+   --  @enum Narrow         One terminal column
+   --  @enum Ambiguous      One or two columns, depending on terminal settings
+   --  @enum Wide           Two terminal columns
 
    type Code_Unit is new A0B.Types.Enumerable.Enumerable_8;
 
