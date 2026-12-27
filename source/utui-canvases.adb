@@ -71,6 +71,19 @@ package body uTUI.Canvases is
       end if;
    end Blend_Attributes;
 
+   ---------------
+   -- Configure --
+   ---------------
+
+   not overriding procedure Configure
+     (Self       : in out Canvas;
+      Write_Area : uTUI.Rectangles.Rectangle;
+      Clip_Area  : uTUI.Rectangles.Rectangle) is
+   begin
+      Self.Write_Area := uTUI.Rectangles.Intersection (Write_Area, Clip_Area);
+      Self.Clip_Area  := Clip_Area;
+   end Configure;
+
    ----------
    -- Fill --
    ----------
@@ -87,7 +100,7 @@ package body uTUI.Canvases is
       Cell     : uTUI.Cell_Buffers.Cell;
 
    begin
-      Clipped := uTUI.Rectangles.Intersection (Clipped, Self.Drawing_Area);
+      Clipped := uTUI.Rectangles.Intersection (Clipped, Self.Write_Area);
 
       if uTUI.Rectangles.Is_Empty (Clipped) then
          return;
@@ -125,7 +138,7 @@ package body uTUI.Canvases is
       Cell : uTUI.Cell_Buffers.Cell;
 
    begin
-      if uTUI.Rectangles.Contains (Self.Drawing_Area, Self.Text_Position) then
+      if uTUI.Rectangles.Contains (Self.Write_Area, Self.Text_Position) then
          Cell := uTUI.Cell_Buffers.Get (Self.Buffer.all, Self.Text_Position);
          Blend_Attributes (Cell.Style, Self.Text_Style);
 
@@ -152,16 +165,6 @@ package body uTUI.Canvases is
          Put (Self, C);
       end loop;
    end Put;
-
-   ----------------------
-   -- Set_Drawing_Area --
-   ----------------------
-
-   not overriding procedure Set_Drawing_Area
-     (Self : in out Canvas; Area : uTUI.Rectangles.Rectangle) is
-   begin
-      Self.Drawing_Area := Area;
-   end Set_Drawing_Area;
 
    ----------------
    -- Start_Text --

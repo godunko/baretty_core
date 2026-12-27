@@ -21,9 +21,12 @@ is
    type Canvas (Buffer : not null access uTUI.Cell_Buffers.Static_Cell_Buffer)
      is tagged limited private;
 
-   not overriding procedure Set_Drawing_Area
-     (Self : in out Canvas; Area : uTUI.Rectangles.Rectangle);
-   --  Restrict drawing to Area in screen coordinates.
+   not overriding procedure Configure
+     (Self       : in out Canvas;
+      Write_Area : uTUI.Rectangles.Rectangle;
+      Clip_Area  : uTUI.Rectangles.Rectangle);
+   --  Configure canvas to restrict drawing to `Write_Area`, and with initial
+   --  clipping set to `Clip_Area`. Both areas are in screen coordinates.
 
    not overriding procedure Fill
      (Self  : in out Canvas;
@@ -48,7 +51,8 @@ private
    type Canvas (Buffer : not null access uTUI.Cell_Buffers.Static_Cell_Buffer)
      is tagged limited
    record
-      Drawing_Area  : uTUI.Rectangles.Rectangle;
+      Write_Area    : uTUI.Rectangles.Rectangle;
+      Clip_Area     : uTUI.Rectangles.Rectangle;
       Text_Position : uTUI.Points.Point;
       Text_Style    : uTUI.Styles.Style;
    end record;

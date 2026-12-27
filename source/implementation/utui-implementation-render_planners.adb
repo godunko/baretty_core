@@ -114,7 +114,8 @@ package body uTUI.Implementation.Render_Planners is
       Self.Buffer.Set_Origin
         ((Row    => Drawing_Area.Top,
           Column => Drawing_Area.Left));
-      Self.Canvas.Set_Drawing_Area (Drawing_Area);
+      Self.Canvas.Configure
+        (Write_Area => Drawing_Area, Clip_Area => Self.Viewport);
 
       --  Advance by the core area, not by the area including guards.
 
