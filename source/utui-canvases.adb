@@ -80,9 +80,39 @@ package body uTUI.Canvases is
       Write_Area : uTUI.Rectangles.Rectangle;
       Clip_Area  : uTUI.Rectangles.Rectangle) is
    begin
-      Self.Write_Area := uTUI.Rectangles.Intersection (Write_Area, Clip_Area);
-      Self.Clip_Area  := Clip_Area;
+      Self.Write_Area := Write_Area;
+
+      Self.Translation    := (0, 0);
+      Self.Clip_Area      := Clip_Area;
+      Self.Effective_Area :=
+        uTUI.Rectangles.Intersection (Self.Write_Area, Self.Clip_Area);
    end Configure;
+
+   -----------
+   -- Enter --
+   -----------
+
+   not overriding procedure Enter
+     (Self   : in out Canvas;
+      Bounds : uTUI.Rectangles.Rectangle;
+      State  : out Canvas_State)
+   is
+      Screen_Bounds : constant uTUI.Rectangles.Rectangle :=
+        uTUI.Rectangles.Translation (Bounds, Self.Translation);
+
+   begin
+      --  Store current state
+
+      State.Translation := Self.Translation;
+      State.Clip_Area   := Self.Clip_Area;
+
+      --  Update translation and clip area based on the new bounds
+
+      Self.Translation := uTUI.Rectangles.Offset (Screen_Bounds);
+      uTUI.Rectangles.Intersect (Self.Clip_Area, Screen_Bounds);
+      Self.Effective_Area :=
+        uTUI.Rectangles.Intersection (Self.Write_Area, Self.Clip_Area);
+   end Enter;
 
    ----------
    -- Fill --
@@ -93,15 +123,14 @@ package body uTUI.Canvases is
       Area  : uTUI.Rectangles.Rectangle;
       Style : uTUI.Styles.Style)
    is
-      Clipped  : uTUI.Rectangles.Rectangle :=
+      Clipped  : constant uTUI.Rectangles.Rectangle :=
         uTUI.Rectangles.Intersection
-          (Area, uTUI.Cell_Buffers.Get_Bounds (Self.Buffer.all));
+          (uTUI.Rectangles.Translation (Area, Self.Translation),
+           Self.Effective_Area);
       Position : uTUI.Points.Point;
       Cell     : uTUI.Cell_Buffers.Cell;
 
    begin
-      Clipped := uTUI.Rectangles.Intersection (Clipped, Self.Write_Area);
-
       if uTUI.Rectangles.Is_Empty (Clipped) then
          return;
       end if;
@@ -125,6 +154,25 @@ package body uTUI.Canvases is
       end loop;
    end Fill;
 
+   -----------
+   -- Leave --
+   -----------
+
+   not overriding procedure Leave
+     (Self  : in out Canvas;
+      State : Canvas_State) is
+   begin
+      --  Restore saved parameters of the canvas
+
+      Self.Translation := State.Translation;
+      Self.Clip_Area   := State.Clip_Area;
+
+      --  Recompute effective area based on restored parameters
+
+      Self.Effective_Area :=
+        uTUI.Rectangles.Intersection (Self.Write_Area, Self.Clip_Area);
+   end Leave;
+
    ---------
    -- Put --
    ---------
@@ -138,7 +186,9 @@ package body uTUI.Canvases is
       Cell : uTUI.Cell_Buffers.Cell;
 
    begin
-      if uTUI.Rectangles.Contains (Self.Write_Area, Self.Text_Position) then
+      if uTUI.Rectangles.Contains
+        (Self.Effective_Area, Self.Text_Position)
+      then
          Cell := uTUI.Cell_Buffers.Get (Self.Buffer.all, Self.Text_Position);
          Blend_Attributes (Cell.Style, Self.Text_Style);
 
@@ -173,9 +223,12 @@ package body uTUI.Canvases is
    not overriding procedure Start_Text
      (Self     : in out Canvas;
       Position : uTUI.Points.Point;
-      Style    : uTUI.Styles.Style) is
+      Style    : uTUI.Styles.Style)
+   is
+      use type uTUI.Points.Point;
+
    begin
-      Self.Text_Position := Position;
+      Self.Text_Position := Position + Self.Translation;
       Self.Text_Style    := Style;
    end Start_Text;
 

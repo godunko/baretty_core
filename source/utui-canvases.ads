@@ -13,6 +13,7 @@ with uTUI.Points;
 with uTUI.Rectangles;
 with uTUI.Strings;
 with uTUI.Styles;
+with uTUI.Vectors;
 
 package uTUI.Canvases
   with Pure
@@ -21,12 +22,44 @@ is
    type Canvas (Buffer : not null access uTUI.Cell_Buffers.Static_Cell_Buffer)
      is tagged limited private;
 
+   type Canvas_State is limited private;
+   --  Saved state of the canvas. It includes translation and clipping
+   --  information only for now.
+
    not overriding procedure Configure
      (Self       : in out Canvas;
       Write_Area : uTUI.Rectangles.Rectangle;
-      Clip_Area  : uTUI.Rectangles.Rectangle);
+      Clip_Area  : uTUI.Rectangles.Rectangle)
+   with
+     Pre =>
+       uTUI.Rectangles.Contains
+         (uTUI.Cell_Buffers.Get_Bounds (Self.Buffer.all), Write_Area);
    --  Configure canvas to restrict drawing to `Write_Area`, and with initial
    --  clipping set to `Clip_Area`. Both areas are in screen coordinates.
+   --  Reset coordinate translation to origin of screen coordinate system.
+   --  `Write_Area` may include guard columns and is independent of the
+   --  logical clipping area.
+
+   not overriding procedure Enter
+     (Self   : in out Canvas;
+      Bounds : uTUI.Rectangles.Rectangle;
+      State  : out Canvas_State);
+   --  Save the current state of the canvas and enter a drawing context with
+   --  the specified bounds. Coordinate system of canvas is translated to be
+   --  relative to the top/left corner of the specified bounds, and clipping
+   --  is restricted to the height/width of the given bounds rectangle.
+   --
+   --  The clipping area is restricted to the intersection of the current
+   --  clipping area and the specified bounds.
+   --
+   --  @param Bounds Origin and extent of the drawing area within the canvas.
+   --  Coordinate system of the given bounds is relative to the current
+   --  coordinate system of the canvas.
+
+   not overriding procedure Leave
+     (Self  : in out Canvas;
+      State : Canvas_State);
+   --  Leave the drawing context and restore the previous state.
 
    not overriding procedure Fill
      (Self  : in out Canvas;
@@ -48,13 +81,32 @@ is
 
 private
 
+   type Canvas_State is limited record
+      Translation : uTUI.Vectors.Vector;
+      Clip_Area   : uTUI.Rectangles.Rectangle;
+   end record;
+
    type Canvas (Buffer : not null access uTUI.Cell_Buffers.Static_Cell_Buffer)
      is tagged limited
    record
-      Write_Area    : uTUI.Rectangles.Rectangle;
-      Clip_Area     : uTUI.Rectangles.Rectangle;
-      Text_Position : uTUI.Points.Point;
-      Text_Style    : uTUI.Styles.Style;
+      Write_Area     : uTUI.Rectangles.Rectangle;
+      --  Available write area in screen coordinates, including guard columns.
+      --  Fixed for the render pass; `Enter` and `Leave` do not change it.
+
+      Translation    : uTUI.Vectors.Vector := (0, 0);
+
+      Clip_Area      : uTUI.Rectangles.Rectangle;
+      --  Logical clipping in screen coordinates. Keep it separate from the
+      --  write area: a wide character must fit within the logical clipping
+      --  area as a whole, even when the render pass covers only part of it.
+
+      Effective_Area : uTUI.Rectangles.Rectangle;
+      --  Intersection of `Write_Area` and `Clip_Area` in screen coordinates.
+      --  Recomputed by `Configure`, `Enter` and `Leave`.
+
+      Text_Position  : uTUI.Points.Point;
+      Text_Style     : uTUI.Styles.Style;
+      --  Currently active text position and style.
    end record;
 
 end uTUI.Canvases;
