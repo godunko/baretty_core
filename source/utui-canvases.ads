@@ -23,8 +23,8 @@ is
      is tagged limited private;
 
    type Canvas_State is limited private;
-   --  Saved state of the canvas. It includes translation and clipping
-   --  information only for now.
+   --  Saved translation and clipping of the canvas. Text position and style
+   --  are not included in this state.
 
    not overriding procedure Configure
      (Self       : in out Canvas;
@@ -70,10 +70,13 @@ is
      (Self     : in out Canvas;
       Position : uTUI.Points.Point;
       Style    : uTUI.Styles.Style);
+   --  Set the text position and the attributes applied by subsequent `Put`
+   --  calls.
 
    not overriding procedure Put
      (Self      : in out Canvas;
       Character : uTUI.Code_Point);
+   --  Draw Character and advance the text position by its column width.
 
    not overriding procedure Put
      (Self : in out Canvas;
@@ -106,7 +109,7 @@ private
 
       Text_Position  : uTUI.Points.Point;
       Text_Style     : uTUI.Styles.Style;
-      --  Currently active text position and style.
+      --  Currently active text position (in screen coordinates) and style.
    end record;
 
 end uTUI.Canvases;
