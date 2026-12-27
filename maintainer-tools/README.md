@@ -1,6 +1,6 @@
 ## Terminal character widths
 
-`uTUI.Implementation.Unicode_Width.Width` classifies individual code points
+`uTUI.Implementation.Unicode_Width.Terminal_Width` classifies individual code points
 using Unicode 18.0.0 and a terminal policy based on `wcwidth` conventions:
 
 * `Non_Printable`: C0/C1 controls (including NUL), surrogates, line and paragraph
@@ -25,17 +25,9 @@ syllable. V/T Jamo add no columns; leading Jamo and precomposed Hangul syllables
 are wide. Compatibility Jamo follow their own East Asian Width properties.
 
 Zero width takes precedence over wide or ambiguous classification. In
-particular, combining marks and variation selectors stay zero-width in both
-ambiguous-width modes. To resolve the terminal's setting, use the overload:
-
-```ada
-Kind := uTUI.Implementation.Unicode_Width.Width
-  (Character, Ambiguous_As_Wide => False);
-```
-
-Pass the terminal's configured value instead of `False` when available. The
-one-argument overload preserves `Ambiguous`; the two-argument overload resolves
-it to `Narrow` or `Wide` and leaves all other classifications unchanged.
+particular, combining marks and variation selectors stay zero-width regardless
+of the terminal's ambiguous-width setting. The classifier preserves `Ambiguous`;
+the caller resolves it to one or two columns using the terminal configuration.
 
 This is a per-code-point foundation. Summing these widths does not measure all
 grapheme clusters: emoji variation/ZWJ sequences, flag pairs, modifiers attached
@@ -55,12 +47,39 @@ The generator uses only the Python standard library and verifies pinned SHA-256
 hashes of its inputs. No Unicode files are downloaded during a build.
 
 ```sh
-python3 tools/generate_unicode_width.py --ucd-dir /path/to/ucd
-python3 tools/generate_unicode_width.py --ucd-dir /path/to/ucd --check
+python3 maintainer-tools/generate_unicode_width.py --ucd-dir /path/to/ucd
+python3 maintainer-tools/generate_unicode_width.py --ucd-dir /path/to/ucd --check
 python3 tests/unicode_width/check.py --ucd-dir /path/to/ucd \
   --a0b-source /path/to/a0b-base/source
 ```
 
 The last command needs native `gnatmake` on `PATH`. It builds in a temporary
-directory and compares the Ada classifier and both ambiguous-width modes with
+directory and compares the Ada classifier with
 an independent UCD-based reference over the complete 21-bit input domain.
+
+### Packed interval format
+
+The generated table combines all three non-default spacing classes into one
+array of aligned 32-bit `Interval_Record` elements, sorted by the inclusive
+interval end:
+
+* `Last`, bits 0..16: interval end;
+* `Distance`, bits 17..29: distance from the first to the last code point
+  (interval length minus one);
+* `Width`, bits 30..31: internal enumeration, with explicit codes
+  0 = Invisible, 1 = Wide, 2 = Ambiguous, 3 = Reserved.
+
+Internal codes are independent of the public Ada enumeration's ordering.
+Generated aggregates use field names and enumeration literals; lookup accesses
+the fields directly. Gaps are Narrow; Non_Printable values are checked before
+lookup. Intervals longer than 8192 code points are split into adjacent records.
+Lookup uses one binary search followed by a length check; no table decompression
+or initialization is required.
+
+The table covers code points below U+20000. The five non-narrow intervals above
+that limit are handled directly in `Terminal_Width`. The generator validates
+these ranges against the Unicode inputs and stops if they change. Updating the
+Unicode version can therefore require updating the high-range fast path too.
+
+For Unicode 18.0.0 the table contains 646 records (2584 bytes), excluding lookup
+code and compiler-generated constants.

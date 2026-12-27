@@ -12,6 +12,16 @@ from pathlib import Path
 VERSION = "18.0.0"
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "source/implementation/utui-implementation-unicode_width-tables.ads"
+LOW_LIMIT = 0x20000
+MAX_LENGTH = 0x2000
+WIDTHS = ("Invisible", "Wide", "Ambiguous")
+# Terminal_Width handles these ranges directly. Fail generation if a Unicode
+# update changes them instead of silently emitting an incomplete low table.
+HIGH_RANGES = {
+    "Invisible": [[0xE0000, 0xE0FFF]],
+    "Wide": [[0x20000, 0x2FFFD], [0x30000, 0x3FFFD]],
+    "Ambiguous": [[0xF0000, 0xFFFFD], [0x100000, 0x10FFFD]],
+}
 # Pin the input bytes as well as the version, including UnicodeData.txt,
 # which has no version header. Obtain these files from the versioned UCD.
 SOURCES = {
@@ -94,19 +104,42 @@ def terminal_classes(sources):
     return {"Invisible": invisible, "Wide": wide, "Ambiguous": ambiguous}
 
 
-def render_table(name, points, bmp):
-    kind = "BMP_Range_Array" if bmp else "Non_BMP_Range_Array"
-    pairs = ranges(points)
-    if not pairs:
-        raise ValueError(f"{name}: empty tables need a different Ada aggregate")
-    items = [f"(16#{first:04X}#, 16#{last:04X}#)" for first, last in pairs]
-    per_line = 3 if bmp else 2
-    lines = [f"   {name} : constant {kind} :="]
-    for index in range(0, len(items), per_line):
+def check_high_ranges(classes):
+    for name, expected in HIGH_RANGES.items():
+        actual = ranges(point for point in classes[name] if point >= LOW_LIMIT)
+        if actual != expected:
+            raise ValueError(
+                f"{name}: high Unicode ranges changed; "
+                "update Terminal_Width's high-range fast path")
+
+
+def packed_intervals(classes):
+    intervals = sorted(
+        (first, last, name)
+        for name in WIDTHS
+        for first, last in ranges(p for p in classes[name] if p < LOW_LIMIT))
+    records = []
+    previous = -1
+    for first, last, name in intervals:
+        if not 0 <= first <= last < LOW_LIMIT or first <= previous:
+            raise ValueError("invalid or overlapping terminal width intervals")
+        previous = last
+        while first <= last:
+            end = min(last, first + MAX_LENGTH - 1)
+            records.append((end, end - first, name))
+            first = end + 1
+    if not records:
+        raise ValueError("the packed terminal width table must not be empty")
+    return records
+
+
+def render_table(records):
+    lines = ["   Intervals : constant Packed_Interval_Array :="]
+    for index, (last, distance, name) in enumerate(records):
         prefix = "     [" if index == 0 else "      "
-        last = index + per_line >= len(items)
-        suffix = "];" if last else ","
-        lines.append(prefix + ", ".join(items[index:index + per_line]) + suffix)
+        suffix = "];" if index + 1 == len(records) else ","
+        item = f"(Last => 16#{last:04X}#, Distance => {distance}, Width => {name})"
+        lines.append(prefix + item + suffix)
     return "\n".join(lines)
 
 
@@ -117,11 +150,10 @@ def generate(sources):
         "--  Unicode data: Copyright (C) 2026 Unicode, Inc.",
         "--",
         "--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception AND Unicode-3.0",
-        "--  See LICENSE-UNICODE.txt for the Unicode data license.",
         "--",
         f"--  Generated from Unicode {VERSION}. Do not edit by hand.",
         "--  Generator: maintainer-tools/generate_unicode_width.py",
-        "--  Terminal policy: see README.md.",
+        "--  Terminal policy: see the parent package specification.",
         f"--  Source: https://www.unicode.org/Public/{VERSION}/ucd/",
         "--  SHA-256 of input files:",
     ]
@@ -134,11 +166,17 @@ def generate(sources):
         "  with Pure", "is", "",
     ])
     classes = terminal_classes(sources)
-    for bmp in (True, False):
-        suffix = "BMP" if bmp else "Non_BMP"
-        for name, points in classes.items():
-            selected = {point for point in points if (point <= 0xFFFF) == bmp}
-            lines.extend([render_table(f"{name}_{suffix}", selected, bmp), ""])
+    check_high_ranges(classes)
+    records = packed_intervals(classes)
+    lines.extend([
+        "   --  Sorted, disjoint intervals below U+20000, split at 8192 points.",
+        "   --  Last is the inclusive interval end; Distance is its length",
+        "   --  minus one. The parent package defines the 32-bit layout.",
+        "   --  Gaps are Narrow; Non_Printable is checked before lookup.",
+        "   --  Higher ranges are validated by the generator and handled",
+        "   --  directly in Terminal_Width.",
+        "", render_table(records), "",
+    ])
     lines.append("end uTUI.Implementation.Unicode_Width.Tables;")
     return "\n".join(lines) + "\n"
 
