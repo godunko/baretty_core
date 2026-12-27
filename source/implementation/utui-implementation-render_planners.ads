@@ -7,8 +7,6 @@
 --  The render planner divides a redraw region into smaller regions so that
 --  large areas can be rendered using small cell buffers.
 
-pragma Restrictions (No_Elaboration_Code);
-
 with uTUI.Canvases;
 with uTUI.Cell_Buffers;
 with uTUI.Rectangles;
