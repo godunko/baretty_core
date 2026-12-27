@@ -13,62 +13,63 @@ package body uTUI.Canvases is
    use type uTUI.Styles.Blink_Optional;
    use type uTUI.Styles.Color_Optional;
 
-   procedure Blend
-     (Cell  : in out uTUI.Cell_Buffers.Cell;
-      Style : uTUI.Styles.Style);
+   procedure Blend_Attributes
+     (Target : in out uTUI.Styles.Cell_Style;
+      Style  : uTUI.Styles.Style);
+   --  Blend attributes of the given style into the target cell style,
+   --  overriding inherited attributes of the target cell style.
+   --
+   --  Doesn't touch the code point and wide character flags of the target
+   --  cell style.
 
-   -----------
-   -- Blend --
-   -----------
+   ----------------------
+   -- Blend_Attributes --
+   ----------------------
 
-   procedure Blend
-     (Cell  : in out uTUI.Cell_Buffers.Cell;
-      Style : uTUI.Styles.Style) is
+   procedure Blend_Attributes
+     (Target : in out uTUI.Styles.Cell_Style;
+      Style  : uTUI.Styles.Style) is
    begin
       if Style.Bold /= uTUI.Styles.Inherited then
-         Cell.Style.Bold := Style.Bold;
+         Target.Bold := Style.Bold;
       end if;
 
       if Style.Dim /= uTUI.Styles.Inherited then
-         Cell.Style.Dim := Style.Dim;
+         Target.Dim := Style.Dim;
       end if;
 
       if Style.Italic /= uTUI.Styles.Inherited then
-         Cell.Style.Italic := Style.Italic;
+         Target.Italic := Style.Italic;
       end if;
 
       if Style.Underline /= uTUI.Styles.Inherited then
-         Cell.Style.Underline := Style.Underline;
+         Target.Underline := Style.Underline;
       end if;
 
       if Style.Blink /= uTUI.Styles.Inherited then
-         Cell.Style.Blink := Style.Blink;
+         Target.Blink := Style.Blink;
       end if;
 
       if Style.Inverse /= uTUI.Styles.Inherited then
-         Cell.Style.Inverse := Style.Inverse;
+         Target.Inverse := Style.Inverse;
       end if;
 
       if Style.Hidden /= uTUI.Styles.Inherited then
-         Cell.Style.Hidden := Style.Hidden;
+         Target.Hidden := Style.Hidden;
       end if;
 
       if Style.Strikethrough /= uTUI.Styles.Inherited then
-         Cell.Style.Strikethrough := Style.Strikethrough;
+         Target.Strikethrough := Style.Strikethrough;
       end if;
 
       if Style.Foreground /= uTUI.Styles.Inherited then
-         Cell.Style.Foreground := Style.Foreground;
+         Target.Foreground := Style.Foreground;
       end if;
 
       if Style.Background /= uTUI.Styles.Inherited then
-         Cell.Style.Background := Style.Background;
+         Target.Background := Style.Background;
       end if;
-
-      if Style.Fill in Code_Point then
-         Cell.Code := Style.Fill;
-      end if;
-   end Blend;
+   end Blend_Attributes;
 
    ----------
    -- Fill --
@@ -96,7 +97,16 @@ package body uTUI.Canvases is
          for Column in Clipped.Left .. Clipped.Right - 1 loop
             Position := (Row, Column);
             Cell     := uTUI.Cell_Buffers.Get (Self.Buffer.all, Position);
-            Blend (Cell, Style);
+            Blend_Attributes (Cell.Style, Style);
+
+            if Style.Fill in Code_Point then
+               --  XXX Fill by non-narrow characters is not handled !!!
+
+               Cell.Code              := Style.Fill;
+               Cell.Wide_Start        := False;
+               Cell.Wide_Continuation := False;
+            end if;
+
             uTUI.Cell_Buffers.Set (Self.Buffer.all, Position, Cell);
          end loop;
       end loop;
@@ -117,8 +127,13 @@ package body uTUI.Canvases is
    begin
       if uTUI.Rectangles.Contains (Self.Drawing_Area, Self.Text_Position) then
          Cell := uTUI.Cell_Buffers.Get (Self.Buffer.all, Self.Text_Position);
-         Blend (Cell, Self.Text_Style);
-         Cell.Code := Character;
+         Blend_Attributes (Cell.Style, Self.Text_Style);
+
+         --  XXX Set of non-narrow characters is not handled !!!
+
+         Cell.Code              := Character;
+         Cell.Wide_Start        := False;
+         Cell.Wide_Continuation := False;
          uTUI.Cell_Buffers.Set (Self.Buffer.all, Self.Text_Position, Cell);
       end if;
 
