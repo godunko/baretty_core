@@ -131,13 +131,14 @@ package body uTUI.Application is
    procedure Run is
       use type uTUI.Events.Event_Kind;
 
-      Request : uTUI.Shells.Request;
-      Token   : uTUI.Terminal.Input_Token;
-      Event   : uTUI.Events.Event;
-      Last    : Natural_32;
-      Success : Boolean := True;
-      Bounds  : uTUI.Rectangles.Rectangle;
-      Area    : uTUI.Rectangles.Rectangle;
+      Request  : uTUI.Shells.Request;
+      Token    : uTUI.Terminal.Input_Token;
+      Event    : uTUI.Events.Event;
+      Last     : Natural_32;
+      Success  : Boolean := True;
+      Viewport : uTUI.Rectangles.Rectangle;
+      Bounds   : uTUI.Rectangles.Rectangle;
+      Area     : uTUI.Rectangles.Rectangle;
       Output_Active    : Boolean := False;
       Rendering_Active : Boolean := False;
 
@@ -202,13 +203,17 @@ package body uTUI.Application is
 
          if not Output_Active then
             if not Rendering_Active then
-               Shell.Query_Draw (Bounds);
+               Shell.Query_Draw
+                 (Viewport => Viewport,
+                  Bounds   => Bounds);
                Done_Reasons (Redraw_Check) := True;
 
                if not uTUI.Rectangles.Is_Empty (Bounds) then
                   Rendering_Active := True;
                   uTUI.Implementation.Render_Planners.Initialize
-                    (Planner, Bounds);
+                    (Self     => Planner,
+                     Viewport => Viewport,
+                     Target   => Bounds);
                end if;
             end if;
 

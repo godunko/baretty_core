@@ -29,10 +29,12 @@ is
    type Shell_Access is access all Abstract_Shell'Class with Storage_Size => 0;
 
    not overriding procedure Query_Draw
-     (Self : in out Abstract_Shell; Bounds : out uTUI.Rectangles.Rectangle)
+     (Self     : in out Abstract_Shell;
+      Viewport : out uTUI.Rectangles.Rectangle;
+      Bounds   : out uTUI.Rectangles.Rectangle)
    is abstract;
-   --  Request the bounds of the shell for drawing purposes. Empty rectangle
-   --  means that redraw is not needed.
+   --  Request the viewport size and bounds of the shell for drawing purposes.
+   --  Empty rectangle means that redraw is not needed.
 
    not overriding procedure Draw
      (Self : in out Abstract_Shell; Canvas : in out uTUI.Canvases.Canvas'Class)

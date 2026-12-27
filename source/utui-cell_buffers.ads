@@ -15,23 +15,30 @@ is
    SPACE : constant uTUI.Code_Point := 16#20#;
 
    type Cell is record
-      Style          : uTUI.Styles.Cell_Style;
-      Code           : uTUI.Code_Point      := SPACE;
-      Dirty          : Boolean              := False;
-      Reserved_46_47 : A0B.Types.Reserved_2 := A0B.Types.Zero;
+      Style             : uTUI.Styles.Cell_Style;
+      Code              : uTUI.Code_Point      := SPACE;
+      Dirty             : Boolean              := False;
+      Wide_Start        : Boolean              := False;
+      Wide_Continuation : Boolean              := False;
    end record with Size => 48;
 
    for Cell use record
-      Style          at 0 range 0 .. 23;
-      Code           at 0 range 24 .. 44;
-      Dirty          at 0 range 45 .. 45;
-      Reserved_46_47 at 0 range 46 .. 47;
+      Style             at 0 range 0 .. 23;
+      Code              at 0 range 24 .. 44;
+      Dirty             at 0 range 45 .. 45;
+      Wide_Start        at 0 range 46 .. 46;
+      Wide_Continuation at 0 range 47 .. 47;
    end record;
 
+   subtype Cells_Capacity_Range is Positive_32 range 3 .. Positive_32'Last;
+   subtype Columns_Capacity_Range is
+     Column_Extent range 3 .. Column_Extent'Last;
+   --  Leave room for one content column and two horizontal guard columns.
+
    type Static_Cell_Buffer
-     (Cells_Capacity   : Positive_32;
+     (Cells_Capacity   : Cells_Capacity_Range;
       Rows_Capacity    : Row_Extent;
-      Columns_Capacity : Column_Extent) is tagged private;
+      Columns_Capacity : Columns_Capacity_Range) is tagged private;
 
    function Get_Bounds
      (Self : Static_Cell_Buffer) return uTUI.Rectangles.Rectangle;
@@ -75,9 +82,9 @@ private
      with Component_Size => 1, Default_Component_Value => False;
 
    type Static_Cell_Buffer
-     (Cells_Capacity   : Positive_32;
+     (Cells_Capacity   : Cells_Capacity_Range;
       Rows_Capacity    : Row_Extent;
-      Columns_Capacity : Column_Extent)
+      Columns_Capacity : Columns_Capacity_Range)
    is tagged record
       Bounds        : uTUI.Rectangles.Rectangle;
       Stride        : Natural_32;

@@ -11,9 +11,11 @@ package body uTUI.Implementation.Render_Planners is
    ----------------
 
    procedure Initialize
-     (Self   : in out Render_Planner;
-      Target : uTUI.Rectangles.Rectangle) is
+     (Self     : in out Render_Planner;
+      Viewport : uTUI.Rectangles.Rectangle;
+      Target   : uTUI.Rectangles.Rectangle) is
    begin
+      Self.Viewport      := Viewport;
       Self.Target        := Target;
       Self.Cursor_Column := Target.Left;
       Self.Cursor_Row    := Target.Top;
@@ -30,37 +32,67 @@ package body uTUI.Implementation.Render_Planners is
      (Self : in out Render_Planner;
       Area : out uTUI.Rectangles.Rectangle) return Boolean
    is
+      Guard_Width : constant Column_Extent := 1;
+
+      Drawing_Area   : uTUI.Rectangles.Rectangle;
+      Drawing_Left   : Column_Coordinate;
+      Desired_Right  : Column_Coordinate;
+      Core_Right     : Column_Coordinate;
+      Buffer_Width   : Column_Extent;
       Remaining_Rows : Row_Extent;
       Height         : Row_Extent;
 
    begin
       Area := (others => <>);
 
-      if Self.Done
-        or else Self.Buffer.Rows_Capacity = 0
-        or else Self.Buffer.Columns_Capacity = 0
-      then
+      if Self.Done or else Self.Buffer.Rows_Capacity = 0 then
          Self.Done := True;
 
          return False;
       end if;
 
+      Drawing_Left := Self.Cursor_Column;
+
+      if Drawing_Left > Self.Viewport.Left then
+         Drawing_Left := Drawing_Left - Guard_Width;
+      end if;
+
       Remaining_Rows := Self.Target.Bottom - Self.Cursor_Row;
 
-      --  The width stays fixed throughout a strip. A narrower final strip
-      --  may accommodate more rows in the buffer.
+      --  The physical width includes guard columns. It stays fixed
+      --  throughout a strip; a narrower final strip may hold more rows.
 
       if Self.Cursor_Row = Self.Target.Top then
-         Self.Buffer.Query_Extent
-           (Desired_Width => Self.Target.Right - Self.Cursor_Column,
-            Rows          => Self.Strip_Height,
-            Columns       => Self.Strip_Width);
+         Desired_Right := Self.Target.Right;
 
-         if Self.Strip_Width = 0 or else Self.Strip_Height = 0 then
+         if Desired_Right < Self.Viewport.Right then
+            Desired_Right := Desired_Right + Guard_Width;
+         end if;
+
+         Self.Buffer.Query_Extent
+           (Desired_Width => Desired_Right - Drawing_Left,
+            Rows          => Self.Strip_Height,
+            Columns       => Buffer_Width);
+
+         if Buffer_Width = 0 or else Self.Strip_Height = 0 then
             Self.Done := True;
 
             return False;
          end if;
+
+         --  Keep the last physical column as a right guard unless the
+         --  buffer reaches the viewport's right edge.
+
+         Core_Right := Drawing_Left + Buffer_Width;
+
+         if Core_Right < Self.Viewport.Right then
+            Core_Right := Core_Right - Guard_Width;
+         end if;
+
+         Core_Right :=
+           Column_Coordinate'Min (Core_Right, Self.Target.Right);
+
+         Self.Strip_Width := Core_Right - Self.Cursor_Column;
       end if;
 
       Height := Row_Extent'Min (Self.Strip_Height, Remaining_Rows);
@@ -71,11 +103,20 @@ package body uTUI.Implementation.Render_Planners is
          Bottom => Self.Cursor_Row + Height,
          Left   => Self.Cursor_Column);
 
-      Self.Buffer.Set_Width (Self.Strip_Width);
+      Drawing_Area := Area;
+      Drawing_Area.Left := Drawing_Left;
+
+      if Drawing_Area.Right < Self.Viewport.Right then
+         Drawing_Area.Right := Drawing_Area.Right + Guard_Width;
+      end if;
+
+      Self.Buffer.Set_Width (Drawing_Area.Right - Drawing_Area.Left);
       Self.Buffer.Set_Origin
-        ((Row    => Self.Cursor_Row,
-          Column => Self.Cursor_Column));
-      Self.Canvas.Set_Drawing_Area (Area);
+        ((Row    => Drawing_Area.Top,
+          Column => Drawing_Area.Left));
+      Self.Canvas.Set_Drawing_Area (Drawing_Area);
+
+      --  Advance by the core area, not by the area including guards.
 
       if Area.Bottom < Self.Target.Bottom then
          Self.Cursor_Row := Area.Bottom;

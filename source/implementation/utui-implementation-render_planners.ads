@@ -21,17 +21,27 @@ is
    is private;
 
    procedure Initialize
-     (Self   : in out Render_Planner;
-      Target : uTUI.Rectangles.Rectangle);
-   --  Start a new traversal. Empty targets produce no areas.
+     (Self     : in out Render_Planner;
+      Viewport : uTUI.Rectangles.Rectangle;
+      Target   : uTUI.Rectangles.Rectangle)
+   with Pre =>
+     uTUI.Rectangles.Is_Empty (Target)
+     or else
+       (Target.Top >= Viewport.Top and Target.Bottom <= Viewport.Bottom
+        and Target.Left >= Viewport.Left and Target.Right <= Viewport.Right);
+   --  Start a new traversal. A nonempty target must be inside Viewport.
+   --  Empty targets produce no areas.
 
    function Next
      (Self : in out Render_Planner;
       Area : out uTUI.Rectangles.Rectangle) return Boolean;
-   --  Return the next area, traversing each vertical strip from top to
-   --  bottom and strips from left to right, and configure Buffer for it.
+   --  Return the next core area, traversing each vertical strip from top
+   --  to bottom and strips from left to right. Core areas do not overlap.
+   --  Configure Buffer and Canvas for the core area plus one guard column
+   --  on each side, clipped to Viewport. Guard columns count toward buffer
+   --  capacity and may extend outside Target.
    --  Return False and an empty area when traversal is complete or the
-   --  buffer cannot hold any cells. Areas do not overlap.
+   --  buffer has no rows.
 
 private
 
@@ -39,6 +49,7 @@ private
      (Buffer : not null access uTUI.Cell_Buffers.Static_Cell_Buffer'Class;
       Canvas : not null access uTUI.Canvases.Canvas'Class)
    is record
+      Viewport      : uTUI.Rectangles.Rectangle;
       Target        : uTUI.Rectangles.Rectangle;
       Cursor_Column : uTUI.Column_Coordinate := 0;
       Cursor_Row    : uTUI.Row_Coordinate    := 0;
