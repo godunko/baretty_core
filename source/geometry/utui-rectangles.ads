@@ -40,6 +40,14 @@ is
    function Offset (Self : Rectangle) return uTUI.Vectors.Vector with Inline;
 
    function Contains
+     (Self : Rectangle;
+      Row  : Row_Coordinate) return Boolean;
+
+   function Contains
+     (Self   : Rectangle;
+      Column : Column_Coordinate) return Boolean;
+
+   function Contains
      (Self  : Rectangle;
       Point : uTUI.Points.Point) return Boolean;
 

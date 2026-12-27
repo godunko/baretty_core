@@ -35,6 +35,28 @@ package body uTUI.Rectangles is
    --------------
 
    function Contains
+     (Self   : Rectangle;
+      Column : Column_Coordinate) return Boolean is
+   begin
+      return Self.Left <= Column and Column < Self.Right;
+   end Contains;
+
+   --------------
+   -- Contains --
+   --------------
+
+   function Contains
+     (Self : Rectangle;
+      Row  : Row_Coordinate) return Boolean is
+   begin
+      return Self.Top <= Row and Row < Self.Bottom;
+   end Contains;
+
+   --------------
+   -- Contains --
+   --------------
+
+   function Contains
      (Self  : Rectangle;
       Point : uTUI.Points.Point) return Boolean is
    begin
