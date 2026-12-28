@@ -10,6 +10,7 @@ with uTUI.Implementation.Unicode_Width;
 
 package body uTUI.Canvases is
 
+   use type uTUI.Cell_Buffers.Cell_State;
    use type uTUI.Styles.Boolean_Optional;
    use type uTUI.Styles.Underline_Optional;
    use type uTUI.Styles.Blink_Optional;
@@ -160,7 +161,7 @@ package body uTUI.Canvases is
    begin
       --  Locate the old character's orphan inside write area.
 
-      if Cell.Wide_Continuation
+      if Cell.Kind = uTUI.Cell_Buffers.Trailing
         and then Position.Column > Self.Write_Area.Left
       then
          declare
@@ -170,13 +171,12 @@ package body uTUI.Canvases is
               uTUI.Cell_Buffers.Get (Self.Buffer.all, Orphan);
 
          begin
-            pragma Assert (Sanitized.Wide_Start);
+            pragma Assert (Sanitized.Kind = uTUI.Cell_Buffers.Leading);
 
             --  Style is preserved from the original cell.
 
-            Sanitized.Code              := Replacement;
-            Sanitized.Wide_Start        := False;
-            Sanitized.Wide_Continuation := False;
+            Sanitized.Code := Replacement;
+            Sanitized.Kind := uTUI.Cell_Buffers.Narrow;
 
             uTUI.Cell_Buffers.Set (Self.Buffer.all, Orphan, Sanitized);
          end;
@@ -184,9 +184,8 @@ package body uTUI.Canvases is
 
       Blend_Attributes (Cell.Style, Style);
 
-      Cell.Code              := Character;
-      Cell.Wide_Start        := True;
-      Cell.Wide_Continuation := False;
+      Cell.Code := Character;
+      Cell.Kind := uTUI.Cell_Buffers.Leading;
 
       uTUI.Cell_Buffers.Set (Self.Buffer.all, Position, Cell);
    end Draw_Leading;
@@ -208,12 +207,12 @@ package body uTUI.Canvases is
    begin
       --  Check for half of the wide character in the current cell.
 
-      if Cell.Wide_Start
+      if Cell.Kind = uTUI.Cell_Buffers.Leading
         and then Position.Column < Self.Write_Area.Right - 1
       then
          Orphan.Column := Position.Column + 1;
 
-      elsif Cell.Wide_Continuation
+      elsif Cell.Kind = uTUI.Cell_Buffers.Trailing
         and then Position.Column > Self.Write_Area.Left
       then
          Orphan.Column := Position.Column - 1;
@@ -228,14 +227,15 @@ package body uTUI.Canvases is
 
          begin
             pragma Assert
-              ((Cell.Wide_Start and Sanitezed.Wide_Continuation)
-               or (Cell.Wide_Continuation and Sanitezed.Wide_Start));
+              ((Cell.Kind = uTUI.Cell_Buffers.Leading
+                and Sanitezed.Kind = uTUI.Cell_Buffers.Trailing)
+               or (Cell.Kind = uTUI.Cell_Buffers.Trailing
+                   and Sanitezed.Kind = uTUI.Cell_Buffers.Leading));
 
             --  Preserve the orphan cell's style.
 
-            Sanitezed.Code              := Replacement;
-            Sanitezed.Wide_Start        := False;
-            Sanitezed.Wide_Continuation := False;
+            Sanitezed.Code := Replacement;
+            Sanitezed.Kind := uTUI.Cell_Buffers.Narrow;
 
             uTUI.Cell_Buffers.Set (Self.Buffer.all, Orphan, Sanitezed);
          end;
@@ -245,9 +245,8 @@ package body uTUI.Canvases is
 
       Blend_Attributes (Cell.Style, Style);
 
-      Cell.Code              := Character;
-      Cell.Wide_Start        := False;
-      Cell.Wide_Continuation := False;
+      Cell.Code := Character;
+      Cell.Kind := uTUI.Cell_Buffers.Narrow;
 
       uTUI.Cell_Buffers.Set (Self.Buffer.all, Position, Cell);
    end Draw_Narrow;
@@ -267,7 +266,7 @@ package body uTUI.Canvases is
         uTUI.Cell_Buffers.Get (Self.Buffer.all, Position);
 
    begin
-      if Cell.Wide_Start
+      if Cell.Kind = uTUI.Cell_Buffers.Leading
         and Column < Self.Write_Area.Right - 1
       then
          declare
@@ -277,13 +276,12 @@ package body uTUI.Canvases is
               uTUI.Cell_Buffers.Get (Self.Buffer.all, Orphan);
 
          begin
-            pragma Assert (Sanitized.Wide_Continuation);
+            pragma Assert (Sanitized.Kind = uTUI.Cell_Buffers.Trailing);
 
             --  Preserve the orphan cell's style.
 
-            Sanitized.Code              := Replacement;
-            Sanitized.Wide_Start        := False;
-            Sanitized.Wide_Continuation := False;
+            Sanitized.Code := Replacement;
+            Sanitized.Kind := uTUI.Cell_Buffers.Narrow;
 
             uTUI.Cell_Buffers.Set (Self.Buffer.all, Orphan, Sanitized);
          end;
@@ -291,9 +289,8 @@ package body uTUI.Canvases is
 
       Blend_Attributes (Cell.Style, Style);
 
-      Cell.Code              := SPACE;
-      Cell.Wide_Start        := False;
-      Cell.Wide_Continuation := True;
+      Cell.Code := SPACE;
+      Cell.Kind := uTUI.Cell_Buffers.Trailing;
 
       uTUI.Cell_Buffers.Set (Self.Buffer.all, Position, Cell);
    end Draw_Trailing;

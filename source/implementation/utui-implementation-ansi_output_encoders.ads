@@ -19,8 +19,12 @@ is
       Area    : uTUI.Rectangles.Rectangle;
       Encoded : out uTUI.Code_Unit_Array;
       Last    : out uTUI.Natural_32);
-   --  Encode the intersection of Area and the dirty bounds. An empty
-   --  intersection produces no output and Last = Encoded'First - 1.
+   --  Encode the intersection of Area and the dirty bounds. Empty cells and
+   --  trailing halves without their leading cell in that intersection are
+   --  skipped. A leading cell at the right edge outputs its whole character.
+   --  CUP is emitted at the first character in each row and after each gap;
+   --  the initial SGR is also deferred until the first character is output.
+   --  If there are no characters to output, Last = Encoded'First - 1.
 
    procedure Encode_CUP_Cursor_Position
      (Position : uTUI.Points.Point;

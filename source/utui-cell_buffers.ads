@@ -14,20 +14,24 @@ is
 
    SPACE : constant uTUI.Code_Point := 16#20#;
 
+   type Cell_State is (Empty, Narrow, Leading, Trailing) with Size => 2;
+   --  @enum Empty No content to output
+   --  @enum Narrow Code occupies one column
+   --  @enum Leading Code occupies two columns and is output from this cell.
+   --  @enum Trailing The second column of a wide character. No output.
+
    type Cell is record
-      Style             : uTUI.Styles.Cell_Style;
-      Code              : uTUI.Code_Point      := SPACE;
-      Dirty             : Boolean              := False;
-      Wide_Start        : Boolean              := False;
-      Wide_Continuation : Boolean              := False;
+      Style          : uTUI.Styles.Cell_Style;
+      Code           : uTUI.Code_Point      := SPACE;
+      Kind           : Cell_State           := Empty;
+      Reserved_47_47 : A0B.Types.Reserved_1 := A0B.Types.Zero;
    end record with Size => 48;
 
    for Cell use record
-      Style             at 0 range 0 .. 23;
-      Code              at 0 range 24 .. 44;
-      Dirty             at 0 range 45 .. 45;
-      Wide_Start        at 0 range 46 .. 46;
-      Wide_Continuation at 0 range 47 .. 47;
+      Style          at 0 range 0 .. 23;
+      Code           at 0 range 24 .. 44;
+      Kind           at 0 range 45 .. 46;
+      Reserved_47_47 at 0 range 47 .. 47;
    end record;
 
    subtype Cells_Capacity_Range is Positive_32 range 3 .. Positive_32'Last;
@@ -61,6 +65,7 @@ is
       Value    : Cell);
 
    procedure Clear (Self : in out Static_Cell_Buffer);
+   --  Reset all cells to `Empty` state
 
    function Dirty_Bounds
      (Self : Static_Cell_Buffer) return uTUI.Rectangles.Rectangle;

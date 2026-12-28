@@ -160,13 +160,15 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
       Encoded : out uTUI.Code_Unit_Array;
       Last    : out Natural_32)
    is
-      Bounds : constant uTUI.Rectangles.Rectangle :=
+      use type uTUI.Cell_Buffers.Cell_State;
+
+      Bounds    : constant uTUI.Rectangles.Rectangle :=
         uTUI.Rectangles.Intersection
           (uTUI.Cell_Buffers.Dirty_Bounds (Cells), Area);
-      Left   : Column_Coordinate;
-      Column : Column_Coordinate;
-      Style  : uTUI.Styles.Cell_Style;
-      Cell   : uTUI.Cell_Buffers.Cell;
+      Column    : Column_Coordinate;
+      Style     : uTUI.Styles.Cell_Style;
+      Cell      : uTUI.Cell_Buffers.Cell;
+      Needs_CUP : Boolean;
 
    begin
       Last := Encoded'First - 1;
@@ -175,40 +177,49 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
          return;
       end if;
 
-      --  Prepare initial style. Skip style of the broken wide character at
-      --  the beginning of the row.
-
-      Left := Bounds.Left;
-      Cell := uTUI.Cell_Buffers.Get (Cells, (Bounds.Top, Left));
-
-      if Cell.Wide_Continuation then
-         Left := Left + 1;
-         Cell := uTUI.Cell_Buffers.Get (Cells, (Bounds.Top, Left));
-      end if;
-
-      Style := Cell.Style;
-
-      --  Encode initial style.
-
-      uTUI.Styles.ANSI.Encode (Style, Encoded, Last);
-
       for Row in Bounds.Top .. Bounds.Bottom - 1 loop
-         Column := Bounds.Left;
-         Cell := uTUI.Cell_Buffers.Get (Cells, (Row, Column));
-
-         if Cell.Wide_Continuation then
-            Column := Column + 1;
-         end if;
-
-         Encode_CUP_Cursor_Position ((Row, Column), Encoded, Last);
+         Column    := Bounds.Left;
+         Needs_CUP := True;
 
          while Column < Bounds.Right loop
             Cell := uTUI.Cell_Buffers.Get (Cells, (Row, Column));
-            uTUI.Styles.ANSI.Encode (Style, Cell.Style, Encoded, Last);
-            Style := Cell.Style;
-            Encode (Cell.Code, Encoded, Last);
 
-            Column := (if Cell.Wide_Start then @ + 2 else @ + 1);
+            case Cell.Kind is
+               when uTUI.Cell_Buffers.Empty | uTUI.Cell_Buffers.Trailing =>
+                  --  Skip untouched cells and wide halves whose leading
+                  --  cell lies outside the output area. Defer CUP and SGR
+                  --  until there is a character to output.
+
+                  Needs_CUP := True;
+                  Column    := @ + 1;
+
+               when uTUI.Cell_Buffers.Narrow | uTUI.Cell_Buffers.Leading =>
+                  if Last = Encoded'First - 1 then
+                     --  At the beginning of the encoded output, encode the
+                     --  full style.
+
+                     uTUI.Styles.ANSI.Encode (Cell.Style, Encoded, Last);
+
+                  else
+                     --  Otherwise, encode the difference from the current
+                     --  style.
+
+                     uTUI.Styles.ANSI.Encode
+                       (Style, Cell.Style, Encoded, Last);
+                  end if;
+
+                  Style := Cell.Style;
+
+                  if Needs_CUP then
+                     Encode_CUP_Cursor_Position ((Row, Column), Encoded, Last);
+                     Needs_CUP := False;
+                  end if;
+
+                  Encode (Cell.Code, Encoded, Last);
+                  Column :=
+                    (if Cell.Kind = uTUI.Cell_Buffers.Leading
+                     then @ + 2 else @ + 1);
+            end case;
          end loop;
       end loop;
    end Encode;
