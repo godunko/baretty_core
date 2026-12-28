@@ -9,7 +9,12 @@ This repository contains core components to build Text User Interfaces on microc
  * parser of input ANSI sequences
  * encoder of output ANSI sequences
 
-You can find Widgets Toolkit in [BareTTY: Widgets Toolkit](https://github.com/godunko/baretty_widgets_tookit) repository.
+You can find too:
+ * Widgets Toolkit in [BareTTY: Widgets Toolkit](https://github.com/godunko/baretty_widgets_tookit) repository
+ * Widgets in [BareTTY: Widgets](https://github.com/godunko/baretty_widgets) repository
+
+Another option is to define own implementation of `Shell` interface and implement your application in modern Immediate Mode, or use another toolkit for Retained Mode.
+
 
 ## Design decisions
 
@@ -19,16 +24,20 @@ You can find Widgets Toolkit in [BareTTY: Widgets Toolkit](https://github.com/go
  * input/output operations are asynchronous, use of interrupts/DMA is expected
  * each terminal's cell contains one Unicode code point only
 
+
 ## Implemented features
 
  * parsing of basic ANSI sequences from terminal, transformation of them to events
  * parsing of UTF-8 input sequences
  * encoding ANSI output sequences
  * support of "wide" characters (CJK, etc.)
+ * integer to string conversion according CLDR rules
+
 
 ## Known incompatible terminal emulators
 
 - `minicom`: although it claims UTF-8 support, it can fail to decode multi-byte UTF-8 sequences when they split across `read()` calls or buffer boundaries.
+
 
 ## License
 
