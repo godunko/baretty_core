@@ -70,7 +70,7 @@ package body uTUI.Canvases is
          (Self.Write_Area, uTUI.Points.Point'(Row, Column));
    --  Draw the trailing half of a wide character inside the write area.
    --
-   --  The trailing cell stores SPACE because Cell.Code must remain a valid
+   --  The trailing cell stores SPACE because Cell. Code must remain a valid
    --  code point even though the glyph is stored in the leading cell.
 
    procedure Resolve_Character
@@ -287,7 +287,18 @@ package body uTUI.Canvases is
          end;
       end if;
 
-      Blend_Attributes (Cell.Style, Style);
+      if Column > Self.Write_Area.Left then
+         --  Draw_Wide has already resolved the leading cell's style.
+
+         Cell.Style :=
+           uTUI.Cell_Buffers.Get
+             (Self.Buffer.all, (Row, Column - 1)).Style;
+
+      else
+         --  The leading half is outside the write area.
+
+         Blend_Attributes (Cell.Style, Style);
+      end if;
 
       Cell.Code := SPACE;
       Cell.Kind := uTUI.Cell_Buffers.Trailing;
