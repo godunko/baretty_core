@@ -209,6 +209,21 @@ package body uTUI.Application is
                Done_Reasons (Redraw_Check) := True;
 
                if not uTUI.Rectangles.Is_Empty (Bounds) then
+                  --  Expand the left and right bounds to include neighbouring
+                  --  columns when available. It helps to correctly render wide
+                  --  characters that span multiple columns.
+                  --
+                  --  Encoder skip trailing half of wide characters if it is
+                  --  present in first column of the output area; as well as
+                  --  display wide characters when it is leading half is
+                  --  present in last column of the output area.
+
+                  Bounds.Left :=
+                    (if Bounds.Left > Viewport.Left then @ - 1 else @);
+
+                  Bounds.Right :=
+                    (if Bounds.Right < Viewport.Right then @ + 1 else @);
+
                   Rendering_Active := True;
                   uTUI.Implementation.Render_Planners.Initialize
                     (Self     => Planner,
