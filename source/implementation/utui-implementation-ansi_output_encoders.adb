@@ -163,6 +163,8 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
       Bounds : constant uTUI.Rectangles.Rectangle :=
         uTUI.Rectangles.Intersection
           (uTUI.Cell_Buffers.Dirty_Bounds (Cells), Area);
+      Left   : Column_Coordinate;
+      Column : Column_Coordinate;
       Style  : uTUI.Styles.Cell_Style;
       Cell   : uTUI.Cell_Buffers.Cell;
 
@@ -173,18 +175,40 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
          return;
       end if;
 
-      Style :=
-        uTUI.Cell_Buffers.Get (Cells, (Bounds.Top, Bounds.Left)).Style;
+      --  Prepare initial style. Skip style of the broken wide character at
+      --  the beginning of the row.
+
+      Left := Bounds.Left;
+      Cell := uTUI.Cell_Buffers.Get (Cells, (Bounds.Top, Left));
+
+      if Cell.Wide_Continuation then
+         Left := Left + 1;
+         Cell := uTUI.Cell_Buffers.Get (Cells, (Bounds.Top, Left));
+      end if;
+
+      Style := Cell.Style;
+
+      --  Encode initial style.
+
       uTUI.Styles.ANSI.Encode (Style, Encoded, Last);
 
       for Row in Bounds.Top .. Bounds.Bottom - 1 loop
-         Encode_CUP_Cursor_Position ((Row, Bounds.Left), Encoded, Last);
+         Column := Bounds.Left;
+         Cell := uTUI.Cell_Buffers.Get (Cells, (Row, Column));
 
-         for Column in Bounds.Left .. Bounds.Right - 1 loop
+         if Cell.Wide_Continuation then
+            Column := Column + 1;
+         end if;
+
+         Encode_CUP_Cursor_Position ((Row, Column), Encoded, Last);
+
+         while Column < Bounds.Right loop
             Cell := uTUI.Cell_Buffers.Get (Cells, (Row, Column));
             uTUI.Styles.ANSI.Encode (Style, Cell.Style, Encoded, Last);
             Style := Cell.Style;
             Encode (Cell.Code, Encoded, Last);
+
+            Column := (if Cell.Wide_Start then @ + 2 else @ + 1);
          end loop;
       end loop;
    end Encode;
