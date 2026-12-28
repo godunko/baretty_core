@@ -55,8 +55,7 @@ package body uTUI.Canvases is
       Character : uTUI.Code_Point)
    with
      Pre =>
-       uTUI.Rectangles.Contains (Self.Write_Area, Position)
-       and Position.Column + 1 = Self.Write_Area.Right;
+       uTUI.Rectangles.Contains (Self.Write_Area, Position);
    --  Draw the leading half of a wide character inside the write area.
 
    procedure Draw_Trailing
@@ -67,12 +66,11 @@ package body uTUI.Canvases is
    with
      Pre =>
        uTUI.Rectangles.Contains
-         (Self.Write_Area, uTUI.Points.Point'(Row, Column))
-       and Self.Write_Area.Left = Column;
+         (Self.Write_Area, uTUI.Points.Point'(Row, Column));
    --  Draw the trailing half of a wide character inside the write area.
    --
-   --  Note, the cell of the trailing half of a wide character is filled with
-   --  SPACE character. See implementation of `Draw_Wide` for explanation.
+   --  The trailing cell stores SPACE because Cell.Code must remain a valid
+   --  code point even though the glyph is stored in the leading cell.
 
    procedure Resolve_Character
      (Character : in out uTUI.Code_Point'Base;
@@ -310,77 +308,10 @@ package body uTUI.Canvases is
       Leading   : Column_Coordinate;
       Trailing  : Column_Coordinate;
       Style     : uTUI.Styles.Style;
-      Character : uTUI.Code_Point)
-   is
-      Leading_Cell  : uTUI.Cell_Buffers.Cell :=
-        uTUI.Cell_Buffers.Get (Self.Buffer.all, (Row, Leading));
-      Trailing_Cell : uTUI.Cell_Buffers.Cell :=
-        uTUI.Cell_Buffers.Get (Self.Buffer.all, (Row, Trailing));
-
+      Character : uTUI.Code_Point) is
    begin
-      --  When the leading cell is a wide continuation, sanitize its orphan
-      --  pair when accessible.
-
-      if Leading_Cell.Wide_Continuation
-        and Self.Write_Area.Left < Leading
-      then
-         declare
-            Position  : constant uTUI.Points.Point :=
-              (Row, Leading - 1);
-            Sanitized : uTUI.Cell_Buffers.Cell :=
-              uTUI.Cell_Buffers.Get (Self.Buffer.all, Position);
-
-         begin
-            pragma Assert (Sanitized.Wide_Start);
-
-            Sanitized.Code              := Replacement;
-            Sanitized.Wide_Start        := False;
-            Sanitized.Wide_Continuation := False;
-
-            uTUI.Cell_Buffers.Set (Self.Buffer.all, Position, Sanitized);
-         end;
-      end if;
-
-      --  When the trailing cell is a wide start, sanitize its orphan pair
-      --  when accessible.
-
-      if Trailing_Cell.Wide_Start
-        and then Trailing < Self.Write_Area.Right - 1
-      then
-         declare
-            Position  : constant uTUI.Points.Point :=
-              (Row, Trailing + 1);
-            Sanitized : uTUI.Cell_Buffers.Cell :=
-              uTUI.Cell_Buffers.Get (Self.Buffer.all, Position);
-
-         begin
-            pragma Assert (Sanitized.Wide_Continuation);
-
-            Sanitized.Code              := Replacement;
-            Sanitized.Wide_Start        := False;
-            Sanitized.Wide_Continuation := False;
-
-            uTUI.Cell_Buffers.Set (Self.Buffer.all, Position, Sanitized);
-         end;
-      end if;
-
-      --  Update both cells. Character of the leading cell is set to the
-      --  specified character, and the trailing cell is set to SPACE to fill
-      --  trailing cell's space. Formally, content of the trailing cell is
-      --  meaningless, and ideally should be filled to invalid content,
-      --  however, its type doesn't allow representing invalid content.
-
-      Blend_Attributes (Leading_Cell.Style, Style);
-      Leading_Cell.Code              := Character;
-      Leading_Cell.Wide_Start        := True;
-      Leading_Cell.Wide_Continuation := False;
-      uTUI.Cell_Buffers.Set (Self.Buffer.all, (Row, Leading), Leading_Cell);
-
-      Blend_Attributes (Trailing_Cell.Style, Style);
-      Trailing_Cell.Code              := SPACE;
-      Trailing_Cell.Wide_Start        := False;
-      Trailing_Cell.Wide_Continuation := True;
-      uTUI.Cell_Buffers.Set (Self.Buffer.all, (Row, Trailing), Trailing_Cell);
+      Draw_Leading (Self, (Row, Leading), Style, Character);
+      Draw_Trailing (Self, Row, Trailing, Style);
    end Draw_Wide;
 
    -----------
