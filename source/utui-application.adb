@@ -51,7 +51,7 @@ package body uTUI.Application is
    Await           : aliased A0B.Awaits.Await;
    Wakeup_Callback : constant A0B.Callbacks.Callback :=
      A0B.Awaits.Create_Callback (Await);
-   Timer_Queue     : uTUI.Implementation.Timers.Timer_Queue;
+   Timer_Queue     : Timers.Timer_Queue;
    Timer_Wakeup    : aliased A0B.Timer.Timeout_Control_Block;
    Timer_Deadline  : A0B.Time.Monotonic_Time;
 
@@ -81,10 +81,9 @@ package body uTUI.Application is
    -- Cancel_Timer --
    ------------------
 
-   procedure Cancel_Timer
-     (Self : aliased in out uTUI.Implementation.Timers.Timer) is
+   procedure Cancel_Timer (Self : aliased in out Timer) is
    begin
-      uTUI.Implementation.Timers.Cancel (Timer_Queue, Self);
+      Cancel (Timer_Queue, Self);
    end Cancel_Timer;
 
    --------------
@@ -101,7 +100,7 @@ package body uTUI.Application is
          A0B.Timer.Cancel (Timer_Wakeup);
       end if;
 
-      uTUI.Implementation.Timers.Internals.Clear (Timer_Queue);
+      Timers.Internals.Clear (Timer_Queue);
 
       --  Finalize the terminal I/O subsystem.
 
@@ -239,11 +238,11 @@ package body uTUI.Application is
          --  Invoke at most one timer callback per iteration so that a handler
          --  repeatedly scheduling itself cannot starve terminal I/O.
 
-         uTUI.Implementation.Timers.Internals.Next_Deadline
+         Timers.Internals.Next_Deadline
            (Timer_Queue, Deadline, Active (Timer_Check));
 
          if Active (Timer_Check) then
-            uTUI.Implementation.Timers.Internals.Take_Expired
+            Timers.Internals.Take_Expired
               (Timer_Queue, A0B.Time.Clock, Callback, Active (Timer_Check));
 
             if Active (Timer_Check) then
@@ -339,12 +338,11 @@ package body uTUI.Application is
    --------------------
 
    procedure Schedule_Timer
-     (Self     : aliased in out uTUI.Implementation.Timers.Timer;
+     (Self     : aliased in out Timer;
       Deadline : A0B.Time.Monotonic_Time;
       Callback : A0B.Callbacks.Callback) is
    begin
-      uTUI.Implementation.Timers.Schedule
-        (Timer_Queue, Self, Deadline, Callback);
+      Schedule (Timer_Queue, Self, Deadline, Callback);
    end Schedule_Timer;
 
    ---------------
@@ -355,6 +353,12 @@ package body uTUI.Application is
    begin
       Application.Shell := Shell;
    end Set_Shell;
+
+   ------------
+   -- Timers --
+   ------------
+
+   package body Timers is separate;
 
    ------------------
    -- Update_Timer --
@@ -367,8 +371,7 @@ package body uTUI.Application is
       Wakeup_Needed : Boolean;
 
    begin
-      uTUI.Implementation.Timers.Internals.Next_Deadline
-        (Timer_Queue, Deadline, Wakeup_Needed);
+      Timers.Internals.Next_Deadline (Timer_Queue, Deadline, Wakeup_Needed);
 
       if Wakeup_Needed and then Deadline <= A0B.Time.Clock then
          Continue_Loop := True;
