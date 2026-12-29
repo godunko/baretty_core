@@ -22,4 +22,3 @@ generate_c = false
 a0b_awaits = "*"
 a0b_base = "*"
 a0b_callbacks = "*"
-atomic = "*"

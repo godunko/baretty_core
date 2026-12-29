@@ -6,44 +6,43 @@
 
 pragma Ada_2022;
 
-with Ada.Unchecked_Conversion;
-
 with A0B.Awaits;
 with A0B.Callbacks.Generic_Parameterless;
-with Atomic.Unsigned_32;
 
 with uTUI.Canvases;
 with uTUI.Cell_Buffers;
 with uTUI.Implementation.ANSI_Input_Parsers;
 with uTUI.Implementation.ANSI_Output_Encoders;
+with uTUI.Implementation.Generic_Atomic_Flags_8;
 with uTUI.Implementation.Render_Planners;
 with uTUI.Rectangles;
 with uTUI.Terminal.IO;
 
 package body uTUI.Application is
 
-   Input_Parser : uTUI.Implementation.ANSI_Input_Parsers.ANSI_Input_Parser;
-   Frame        : aliased uTUI.Cell_Buffers.Static_Cell_Buffer (256, 256, 256);
-   Canvas       : aliased uTUI.Canvases.Canvas (Frame'Access);
-   Shell        : uTUI.Shells.Shell_Access;
-   Buffer       : aliased uTUI.Code_Unit_Array := [1 .. 4_096 => <>];
-   Planner      : uTUI.Implementation.Render_Planners.Render_Planner
-                    (Frame'Access, Canvas'Access);
-   Sensor       : uTUI.Events.Sensor_Identifier;
-
-   type Wakeup_Reason is
+   type Activity is
      (Terminal_Input, Terminal_Output, Sensor_Notification, Redraw_Check);
 
-   type Wakeup_Reason_Set is
-     array (Wakeup_Reason) of Boolean with Component_Size => 1, Size => 32;
+   type Activities is
+     array (Activity) of Boolean with Component_Size => 1, Size => 8;
 
-   function To_Reason_Set is
-     new Ada.Unchecked_Conversion (Unsigned_32, Wakeup_Reason_Set);
+   No_Activities : constant Activities := [others => False];
 
+   package Wakeup_Flags is
+     new uTUI.Implementation.Generic_Atomic_Flags_8 (Activity, Activities);
+
+   Input_Parser    : uTUI.Implementation.ANSI_Input_Parsers.ANSI_Input_Parser;
+   Frame           : aliased uTUI.Cell_Buffers.Static_Cell_Buffer
+                       (256, 256, 256);
+   Canvas          : aliased uTUI.Canvases.Canvas (Frame'Access);
+   Shell           : uTUI.Shells.Shell_Access;
+   Buffer          : aliased uTUI.Code_Unit_Array := [1 .. 4_096 => <>];
+   Planner         : uTUI.Implementation.Render_Planners.Render_Planner
+                       (Frame'Access, Canvas'Access);
+   Sensor          : uTUI.Events.Sensor_Identifier;
+   Wakeup          : aliased Wakeup_Flags.Flags;
+   Active          : aliased Activities := [others => False];
    Await           : aliased A0B.Awaits.Await;
-   Wakeup_Reasons  : aliased Atomic.Unsigned_32.Instance :=
-     Atomic.Unsigned_32.Init (0);
-   Done_Reasons    : Wakeup_Reason_Set := [others => False];
    Wakeup_Callback : constant A0B.Callbacks.Callback :=
      A0B.Awaits.Create_Callback (Await);
 
@@ -58,8 +57,6 @@ package body uTUI.Application is
 
    package On_Terminal_Input_Callbacks is
      new A0B.Callbacks.Generic_Parameterless (On_Terminal_Input);
-
-   function Mask (Reason : Wakeup_Reason) return Unsigned_32;
 
    --------------
    -- Finalize --
@@ -79,20 +76,6 @@ package body uTUI.Application is
       uTUI.Terminal.IO.Initialize (On_Terminal_Input_Callbacks.Create);
    end Initialize;
 
-   ----------
-   -- Mask --
-   ----------
-
-   function Mask (Reason : Wakeup_Reason) return Unsigned_32 is
-      Value : aliased Unsigned_32 := 0;
-      Bits  : Wakeup_Reason_Set with Import, Address => Value'Address;
-
-   begin
-      Bits (Reason) := True;
-
-      return Value;
-   end Mask;
-
    ------------
    -- Notify --
    ------------
@@ -100,7 +83,7 @@ package body uTUI.Application is
    procedure Notify (Sensor : uTUI.Events.Sensor_Identifier) is
    begin
       Application.Sensor := Sensor;
-      Atomic.Unsigned_32.Op_OR (Wakeup_Reasons, Mask (Sensor_Notification));
+      Wakeup_Flags.Set (Wakeup, Sensor_Notification, True);
       A0B.Callbacks.Emit (Wakeup_Callback);
    end Notify;
 
@@ -110,7 +93,7 @@ package body uTUI.Application is
 
    procedure On_Terminal_Input is
    begin
-      Atomic.Unsigned_32.Op_OR (Wakeup_Reasons, Mask (Terminal_Input));
+      Wakeup_Flags.Set (Wakeup, Terminal_Input, True);
       A0B.Callbacks.Emit (Wakeup_Callback);
    end On_Terminal_Input;
 
@@ -120,7 +103,7 @@ package body uTUI.Application is
 
    procedure On_Terminal_Output is
    begin
-      Atomic.Unsigned_32.Op_OR (Wakeup_Reasons, Mask (Terminal_Output));
+      Wakeup_Flags.Set (Wakeup, Terminal_Output, True);
       A0B.Callbacks.Emit (Wakeup_Callback);
    end On_Terminal_Output;
 
@@ -144,6 +127,17 @@ package body uTUI.Application is
 
    begin
       loop
+         --  Apply wakeup activities
+
+         Active := @ or Wakeup_Flags.Take (Wakeup);
+
+         --  Output has been completed, so request next output if needed
+
+         if Active (Terminal_Output) then
+            Active (Terminal_Output) := False;
+            Output_Active := False;
+         end if;
+
          if not Output_Active and not Rendering_Active then
             Shell.Need_Request (Request);
 
@@ -170,7 +164,7 @@ package body uTUI.Application is
 
          --  Handle terminal input
 
-         if not Done_Reasons (Terminal_Input) then
+         if Active (Terminal_Input) then
             Token := uTUI.Terminal.IO.Get;
 
             if Token.Has_Code or Token.Error or Token.Timeout then
@@ -185,18 +179,18 @@ package body uTUI.Application is
                end if;
 
             else
-               Done_Reasons (Terminal_Input) := True;
+               Active (Terminal_Input) := False;
             end if;
          end if;
 
          --  Handle sensor notifications
 
-         if not Done_Reasons (Sensor_Notification) then
+         if Active (Sensor_Notification) then
             Event := (Kind => uTUI.Events.Sensor, Sensor => Sensor);
 
             Shell.Dispatch_Event (Event);
 
-            Done_Reasons (Sensor_Notification) := True;
+            Active (Sensor_Notification) := False;
          end if;
 
          --  Continue a redraw only when the output buffer is available.
@@ -206,7 +200,7 @@ package body uTUI.Application is
                Shell.Query_Draw
                  (Viewport => Viewport,
                   Bounds   => Bounds);
-               Done_Reasons (Redraw_Check) := True;
+               Active (Redraw_Check) := False;
 
                if not uTUI.Rectangles.Is_Empty (Bounds) then
                   --  Expand the left and right bounds to include neighbouring
@@ -250,30 +244,22 @@ package body uTUI.Application is
 
                else
                   Rendering_Active := False;
-                  Done_Reasons (Redraw_Check) := False;
+                  Active (Redraw_Check) := True;
                end if;
             end if;
          end if;
 
-         if Done_Reasons (Terminal_Input)
-           and then (Output_Active or else not Rendering_Active)
-           and then (Output_Active or else Done_Reasons (Redraw_Check))
-         then
+         --  Keep only work that can progress without another callback.
+
+         if Output_Active then
+            Active (Redraw_Check) := False;
+
+         elsif Rendering_Active then
+            Active (Redraw_Check) := True;
+         end if;
+
+         if Active = No_Activities then
             A0B.Awaits.Suspend_Until_Callback (Await, Success);
-
-            declare
-               Reasons : Unsigned_32;
-               Events  : Wakeup_Reason_Set;
-
-            begin
-               Atomic.Unsigned_32.Exchange (Wakeup_Reasons, 0, Reasons);
-               Events := To_Reason_Set (Reasons);
-               Done_Reasons := @ and not Events;
-
-               if Events (Terminal_Output) then
-                  Output_Active := False;
-               end if;
-            end;
          end if;
       end loop;
    end Run;
