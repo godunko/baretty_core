@@ -8,6 +8,8 @@ pragma Ada_2022;
 
 with A0B.Awaits;
 with A0B.Callbacks.Generic_Parameterless;
+with A0B.Time.Clock;
+with A0B.Timer;
 
 with uTUI.Canvases;
 with uTUI.Cell_Buffers;
@@ -21,7 +23,11 @@ with uTUI.Terminal.IO;
 package body uTUI.Application is
 
    type Activity is
-     (Terminal_Input, Terminal_Output, Sensor_Notification, Redraw_Check);
+     (Terminal_Input,       --  Input available
+      Terminal_Output,      --  Output completed
+      Timer_Check,          --  Timer requires attention
+      Sensor_Notification,  --  Server notification requested
+      Redraw_Check);        --  Redraw requested
 
    type Activities is
      array (Activity) of Boolean with Component_Size => 1, Size => 8;
@@ -45,18 +51,41 @@ package body uTUI.Application is
    Await           : aliased A0B.Awaits.Await;
    Wakeup_Callback : constant A0B.Callbacks.Callback :=
      A0B.Awaits.Create_Callback (Await);
+   Timer_Queue     : uTUI.Implementation.Timers.Timer_Queue;
+   Timer_Wakeup    : aliased A0B.Timer.Timeout_Control_Block;
+   Timer_Deadline  : A0B.Time.Monotonic_Time;
 
    procedure On_Terminal_Input;
    --  Callback for terminal input events. This callback is called from the
    --  context of another task or from the interrupt context.
+
+   package On_Terminal_Input_Callbacks is
+     new A0B.Callbacks.Generic_Parameterless (On_Terminal_Input);
 
    procedure On_Terminal_Output;
 
    package On_Terminal_Output_Callbacks is
      new A0B.Callbacks.Generic_Parameterless (On_Terminal_Output);
 
-   package On_Terminal_Input_Callbacks is
-     new A0B.Callbacks.Generic_Parameterless (On_Terminal_Input);
+   procedure On_Timer;
+
+   package On_Timer_Callbacks is
+     new A0B.Callbacks.Generic_Parameterless (On_Timer);
+
+   procedure Update_Timer (Continue_Loop : in out Boolean);
+   --  Arm the wakeup for the next deadline. Set `Continue_Loop` when a
+   --  deadline has passed, preserving any existing request for another
+   --  iteration.
+
+   ------------------
+   -- Cancel_Timer --
+   ------------------
+
+   procedure Cancel_Timer
+     (Self : aliased in out uTUI.Implementation.Timers.Timer) is
+   begin
+      uTUI.Implementation.Timers.Cancel (Timer_Queue, Self);
+   end Cancel_Timer;
 
    --------------
    -- Finalize --
@@ -64,6 +93,18 @@ package body uTUI.Application is
 
    procedure Finalize is
    begin
+      --  XXX Event loop should finalize used resources before exit, including
+      --  cancelling any pending timers. Move this logic to the event loop
+      --  finalization.
+
+      if A0B.Timer.Is_Set (Timer_Wakeup) then
+         A0B.Timer.Cancel (Timer_Wakeup);
+      end if;
+
+      uTUI.Implementation.Timers.Internals.Clear (Timer_Queue);
+
+      --  Finalize the terminal I/O subsystem.
+
       uTUI.Terminal.IO.Finalize;
    end Finalize;
 
@@ -107,6 +148,16 @@ package body uTUI.Application is
       A0B.Callbacks.Emit (Wakeup_Callback);
    end On_Terminal_Output;
 
+   --------------
+   -- On_Timer --
+   --------------
+
+   procedure On_Timer is
+   begin
+      Wakeup_Flags.Set (Wakeup, Timer_Check, True);
+      A0B.Callbacks.Emit (Wakeup_Callback);
+   end On_Timer;
+
    ---------
    -- Run --
    ---------
@@ -122,6 +173,8 @@ package body uTUI.Application is
       Viewport : uTUI.Rectangles.Rectangle;
       Bounds   : uTUI.Rectangles.Rectangle;
       Area     : uTUI.Rectangles.Rectangle;
+      Deadline : A0B.Time.Monotonic_Time;
+      Callback : A0B.Callbacks.Callback;
       Output_Active    : Boolean := False;
       Rendering_Active : Boolean := False;
 
@@ -180,6 +233,21 @@ package body uTUI.Application is
 
             else
                Active (Terminal_Input) := False;
+            end if;
+         end if;
+
+         --  Invoke at most one timer callback per iteration so that a handler
+         --  repeatedly scheduling itself cannot starve terminal I/O.
+
+         uTUI.Implementation.Timers.Internals.Next_Deadline
+           (Timer_Queue, Deadline, Active (Timer_Check));
+
+         if Active (Timer_Check) then
+            uTUI.Implementation.Timers.Internals.Take_Expired
+              (Timer_Queue, A0B.Time.Clock, Callback, Active (Timer_Check));
+
+            if Active (Timer_Check) then
+               A0B.Callbacks.Emit (Callback);
             end if;
          end if;
 
@@ -258,11 +326,26 @@ package body uTUI.Application is
             Active (Redraw_Check) := True;
          end if;
 
+         Update_Timer (Active (Timer_Check));
+
          if Active = No_Activities then
             A0B.Awaits.Suspend_Until_Callback (Await, Success);
          end if;
       end loop;
    end Run;
+
+   --------------------
+   -- Schedule_Timer --
+   --------------------
+
+   procedure Schedule_Timer
+     (Self     : aliased in out uTUI.Implementation.Timers.Timer;
+      Deadline : A0B.Time.Monotonic_Time;
+      Callback : A0B.Callbacks.Callback) is
+   begin
+      uTUI.Implementation.Timers.Schedule
+        (Timer_Queue, Self, Deadline, Callback);
+   end Schedule_Timer;
 
    ---------------
    -- Set_Shell --
@@ -272,5 +355,42 @@ package body uTUI.Application is
    begin
       Application.Shell := Shell;
    end Set_Shell;
+
+   ------------------
+   -- Update_Timer --
+   ------------------
+
+   procedure Update_Timer (Continue_Loop : in out Boolean) is
+      use type A0B.Time.Monotonic_Time;
+
+      Deadline      : A0B.Time.Monotonic_Time;
+      Wakeup_Needed : Boolean;
+
+   begin
+      uTUI.Implementation.Timers.Internals.Next_Deadline
+        (Timer_Queue, Deadline, Wakeup_Needed);
+
+      if Wakeup_Needed and then Deadline <= A0B.Time.Clock then
+         Continue_Loop := True;
+         Wakeup_Needed := False;
+      end if;
+
+      if not Wakeup_Needed then
+         if A0B.Timer.Is_Set (Timer_Wakeup) then
+            A0B.Timer.Cancel (Timer_Wakeup);
+         end if;
+
+      elsif not A0B.Timer.Is_Set (Timer_Wakeup)
+        or else Deadline /= Timer_Deadline
+      then
+         if A0B.Timer.Is_Set (Timer_Wakeup) then
+            A0B.Timer.Cancel (Timer_Wakeup);
+         end if;
+
+         Timer_Deadline := Deadline;
+         A0B.Timer.Enqueue
+           (Timer_Wakeup, On_Timer_Callbacks.Create, Deadline);
+      end if;
+   end Update_Timer;
 
 end uTUI.Application;
