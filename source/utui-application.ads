@@ -8,6 +8,7 @@
 
 with A0B.Callbacks;
 with A0B.Time;
+private with A0B.Timer;
 
 with uTUI.Events;
 with uTUI.Shells;
@@ -47,46 +48,56 @@ private
 
       type Timer is limited private with Preelaborable_Initialization;
 
-      type Timer_Queue is limited private with Preelaborable_Initialization;
+      type Manager is limited private with Preelaborable_Initialization;
+      --  Owns a timer queue and its platform wakeup. A manager and its active
+      --  timers must outlive their registrations and the platform wakeup.
+      --  All operations are called from the application task.
 
       procedure Schedule
-        (Queue    : in out Timer_Queue;
-         Self     : aliased in out Timer;
+        (Self     : in out Manager;
+         Item     : aliased in out Timer;
          Deadline : A0B.Time.Monotonic_Time;
          Callback : A0B.Callbacks.Callback);
-      --  with Pre => A0B.Callbacks.Is_Set (Callback), Post => Is_Set (Self);
+      --  with Pre => A0B.Callbacks.Is_Set (Callback), Post => Is_Set (Item);
       --  Schedule a one-shot callback at Deadline, replacing any registration
-      --  of Self in Queue. Equal deadlines preserve scheduling order. This
+      --  of Item in Self. Equal deadlines preserve scheduling order. This
       --  operation never calls the callback, including when Deadline has
       --  already passed.
 
       procedure Cancel
-        (Queue : in out Timer_Queue;
-         Self  : aliased in out Timer);
-      --  with Post => not Is_Set (Self);
-      --  Remove Self from Queue. Cancelling an inactive timer has no effect.
+        (Self : in out Manager;
+         Item : aliased in out Timer);
+      --  with Post => not Is_Set (Item);
+      --  Remove Item from Self. Cancelling an inactive timer has no effect.
+
+      procedure Update_Wakeup
+        (Self          : in out Manager;
+         Continue_Loop : in out Boolean);
+      --  Arm the platform wakeup for the next deadline. Set Continue_Loop
+      --  when a deadline has passed, preserving an existing True value.
+      --  No timer callbacks are invoked by this operation.
+
+      procedure Finalize (Self : in out Manager);
+      --  Cancel the platform wakeup and all queued timers without callbacks.
 
       package Internals is
 
          function Is_Set (Self : Timer) return Boolean;
 
          procedure Next_Deadline
-           (Queue    : Timer_Queue;
+           (Self     : Manager;
             Deadline : out A0B.Time.Monotonic_Time;
             Pending  : out Boolean);
          --  Pending is False when Queue is empty.
 
          procedure Take_Expired
-           (Queue    : in out Timer_Queue;
+           (Self     : in out Manager;
             Now      : A0B.Time.Monotonic_Time;
             Callback : out A0B.Callbacks.Callback;
             Found    : out Boolean);
          --  Remove the first timer whose deadline is at or before Now, making
          --  it inactive before returning its callback. The caller invokes it
          --  from the event loop. Callback is unset when Found is False.
-
-         procedure Clear (Queue : in out Timer_Queue);
-         --  Cancel all timers without invoking their callbacks.
 
       end Internals;
 
@@ -102,6 +113,13 @@ private
 
       type Timer_Queue is limited record
          Head : Timer_Access;
+      end record;
+
+      type Manager is limited record
+         Queue           : Timer_Queue;
+         Wakeup          : aliased A0B.Timer.Timeout_Control_Block;
+         Wakeup_Deadline : A0B.Time.Monotonic_Time;
+         --  Wakeup_Deadline is meaningful only while Wakeup is set.
       end record;
 
    end Timers;

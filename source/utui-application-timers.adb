@@ -5,6 +5,7 @@
 --
 
 with A0B.Time.Constants;
+with A0B.Time.Clock;
 
 separate (uTUI.Application)
 package body Timers is
@@ -16,18 +17,18 @@ package body Timers is
    ------------
 
    procedure Cancel
-     (Queue : in out Timer_Queue;
-      Self  : aliased in out Timer)
+     (Self : in out Manager;
+      Item : aliased in out Timer)
    is
       Previous : Timer_Access := null;
-      Current  : Timer_Access := Queue.Head;
+      Current  : Timer_Access := Self.Queue.Head;
 
    begin
-      if not Internals.Is_Set (Self) then
+      if not Internals.Is_Set (Item) then
          return;
       end if;
 
-      while Current /= null and then Current /= Self'Unchecked_Access loop
+      while Current /= null and then Current /= Item'Unchecked_Access loop
          Previous := Current;
          Current  := Current.Next;
       end loop;
@@ -37,32 +38,36 @@ package body Timers is
       end if;
 
       if Previous = null then
-         Queue.Head := Self.Next;
+         Self.Queue.Head := Item.Next;
 
       else
-         Previous.Next := Self.Next;
+         Previous.Next := Item.Next;
       end if;
 
-      A0B.Callbacks.Unset (Self.Callback);
-      Self.Next := null;
+      A0B.Callbacks.Unset (Item.Callback);
+      Item.Next := null;
    end Cancel;
+
+   --------------
+   -- Finalize --
+   --------------
+
+   procedure Finalize (Self : in out Manager) is
+   begin
+      if A0B.Timer.Is_Set (Self.Wakeup) then
+         A0B.Timer.Cancel (Self.Wakeup);
+      end if;
+
+      while Self.Queue.Head /= null loop
+         Cancel (Self, Self.Queue.Head.all);
+      end loop;
+   end Finalize;
 
    ---------------
    -- Internals --
    ---------------
 
    package body Internals is
-
-      -----------
-      -- Clear --
-      -----------
-
-      procedure Clear (Queue : in out Timer_Queue) is
-      begin
-         while Queue.Head /= null loop
-            Cancel (Queue, Queue.Head.all);
-         end loop;
-      end Clear;
 
       ------------
       -- Is_Set --
@@ -76,13 +81,13 @@ package body Timers is
       -------------------
 
       procedure Next_Deadline
-        (Queue    : Timer_Queue;
+        (Self     : Manager;
          Deadline : out A0B.Time.Monotonic_Time;
          Pending  : out Boolean) is
       begin
-         Pending := Queue.Head /= null;
+         Pending := Self.Queue.Head /= null;
          Deadline :=
-           (if Pending then Queue.Head.Deadline
+           (if Pending then Self.Queue.Head.Deadline
             else A0B.Time.Constants.Monotonic_Time_First);
       end Next_Deadline;
 
@@ -91,12 +96,12 @@ package body Timers is
       ------------------
 
       procedure Take_Expired
-        (Queue    : in out Timer_Queue;
+        (Self     : in out Manager;
          Now      : A0B.Time.Monotonic_Time;
          Callback : out A0B.Callbacks.Callback;
          Found    : out Boolean)
       is
-         First : constant Timer_Access := Queue.Head;
+         First : constant Timer_Access := Self.Queue.Head;
 
       begin
          Found := First /= null and then First.Deadline <= Now;
@@ -108,7 +113,7 @@ package body Timers is
          end if;
 
          Callback := First.Callback;
-         Cancel (Queue, First.all);
+         Cancel (Self, First.all);
       end Take_Expired;
 
    end Internals;
@@ -118,8 +123,8 @@ package body Timers is
    --------------
 
    procedure Schedule
-     (Queue    : in out Timer_Queue;
-      Self     : aliased in out Timer;
+     (Self     : in out Manager;
+      Item     : aliased in out Timer;
       Deadline : A0B.Time.Monotonic_Time;
       Callback : A0B.Callbacks.Callback)
    is
@@ -127,25 +132,62 @@ package body Timers is
       Current  : Timer_Access;
 
    begin
-      Cancel (Queue, Self);
+      Cancel (Self, Item);
 
-      Current := Queue.Head;
+      Current := Self.Queue.Head;
 
       while Current /= null and then Current.Deadline <= Deadline loop
          Previous := Current;
          Current  := Current.Next;
       end loop;
 
-      Self.Deadline := Deadline;
-      Self.Callback := Callback;
-      Self.Next     := Current;
+      Item.Deadline := Deadline;
+      Item.Callback := Callback;
+      Item.Next     := Current;
 
       if Previous = null then
-         Queue.Head := Self'Unchecked_Access;
+         Self.Queue.Head := Item'Unchecked_Access;
 
       else
-         Previous.Next := Self'Unchecked_Access;
+         Previous.Next := Item'Unchecked_Access;
       end if;
    end Schedule;
+
+   -------------------
+   -- Update_Wakeup --
+   -------------------
+
+   procedure Update_Wakeup
+     (Self          : in out Manager;
+      Continue_Loop : in out Boolean)
+   is
+      Deadline      : A0B.Time.Monotonic_Time;
+      Wakeup_Needed : Boolean;
+
+   begin
+      Internals.Next_Deadline (Self, Deadline, Wakeup_Needed);
+
+      if Wakeup_Needed and then Deadline <= A0B.Time.Clock then
+         Continue_Loop := True;
+         Wakeup_Needed := False;
+      end if;
+
+      if not Wakeup_Needed then
+         if A0B.Timer.Is_Set (Self.Wakeup) then
+            A0B.Timer.Cancel (Self.Wakeup);
+         end if;
+
+      elsif not A0B.Timer.Is_Set (Self.Wakeup)
+        or else Deadline /= Self.Wakeup_Deadline
+      then
+         if A0B.Timer.Is_Set (Self.Wakeup) then
+            A0B.Timer.Cancel (Self.Wakeup);
+         end if;
+
+         Self.Wakeup_Deadline := Deadline;
+         A0B.Timer.Enqueue
+           (Self.Wakeup, On_Timer_Callbacks.Create, Deadline);
+      end if;
+   end Update_Wakeup;
 
 end Timers;

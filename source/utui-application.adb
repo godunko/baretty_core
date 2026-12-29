@@ -9,7 +9,6 @@ pragma Ada_2022;
 with A0B.Awaits;
 with A0B.Callbacks.Generic_Parameterless;
 with A0B.Time.Clock;
-with A0B.Timer;
 
 with uTUI.Canvases;
 with uTUI.Cell_Buffers;
@@ -51,9 +50,7 @@ package body uTUI.Application is
    Await           : aliased A0B.Awaits.Await;
    Wakeup_Callback : constant A0B.Callbacks.Callback :=
      A0B.Awaits.Create_Callback (Await);
-   Timer_Queue     : Timers.Timer_Queue;
-   Timer_Wakeup    : aliased A0B.Timer.Timeout_Control_Block;
-   Timer_Deadline  : A0B.Time.Monotonic_Time;
+   Timer_Manager   : Timers.Manager;
 
    procedure On_Terminal_Input;
    --  Callback for terminal input events. This callback is called from the
@@ -72,18 +69,13 @@ package body uTUI.Application is
    package On_Timer_Callbacks is
      new A0B.Callbacks.Generic_Parameterless (On_Timer);
 
-   procedure Update_Timer (Continue_Loop : in out Boolean);
-   --  Arm the wakeup for the next deadline. Set `Continue_Loop` when a
-   --  deadline has passed, preserving any existing request for another
-   --  iteration.
-
    ------------------
    -- Cancel_Timer --
    ------------------
 
    procedure Cancel_Timer (Self : aliased in out Timer) is
    begin
-      Cancel (Timer_Queue, Self);
+      Cancel (Timer_Manager, Self);
    end Cancel_Timer;
 
    --------------
@@ -96,11 +88,7 @@ package body uTUI.Application is
       --  cancelling any pending timers. Move this logic to the event loop
       --  finalization.
 
-      if A0B.Timer.Is_Set (Timer_Wakeup) then
-         A0B.Timer.Cancel (Timer_Wakeup);
-      end if;
-
-      Timers.Internals.Clear (Timer_Queue);
+      Timers.Finalize (Timer_Manager);
 
       --  Finalize the terminal I/O subsystem.
 
@@ -239,11 +227,11 @@ package body uTUI.Application is
          --  repeatedly scheduling itself cannot starve terminal I/O.
 
          Timers.Internals.Next_Deadline
-           (Timer_Queue, Deadline, Active (Timer_Check));
+           (Timer_Manager, Deadline, Active (Timer_Check));
 
          if Active (Timer_Check) then
             Timers.Internals.Take_Expired
-              (Timer_Queue, A0B.Time.Clock, Callback, Active (Timer_Check));
+              (Timer_Manager, A0B.Time.Clock, Callback, Active (Timer_Check));
 
             if Active (Timer_Check) then
                A0B.Callbacks.Emit (Callback);
@@ -325,7 +313,7 @@ package body uTUI.Application is
             Active (Redraw_Check) := True;
          end if;
 
-         Update_Timer (Active (Timer_Check));
+         Timers.Update_Wakeup (Timer_Manager, Active (Timer_Check));
 
          if Active = No_Activities then
             A0B.Awaits.Suspend_Until_Callback (Await, Success);
@@ -342,7 +330,7 @@ package body uTUI.Application is
       Deadline : A0B.Time.Monotonic_Time;
       Callback : A0B.Callbacks.Callback) is
    begin
-      Schedule (Timer_Queue, Self, Deadline, Callback);
+      Schedule (Timer_Manager, Self, Deadline, Callback);
    end Schedule_Timer;
 
    ---------------
@@ -359,41 +347,5 @@ package body uTUI.Application is
    ------------
 
    package body Timers is separate;
-
-   ------------------
-   -- Update_Timer --
-   ------------------
-
-   procedure Update_Timer (Continue_Loop : in out Boolean) is
-      use type A0B.Time.Monotonic_Time;
-
-      Deadline      : A0B.Time.Monotonic_Time;
-      Wakeup_Needed : Boolean;
-
-   begin
-      Timers.Internals.Next_Deadline (Timer_Queue, Deadline, Wakeup_Needed);
-
-      if Wakeup_Needed and then Deadline <= A0B.Time.Clock then
-         Continue_Loop := True;
-         Wakeup_Needed := False;
-      end if;
-
-      if not Wakeup_Needed then
-         if A0B.Timer.Is_Set (Timer_Wakeup) then
-            A0B.Timer.Cancel (Timer_Wakeup);
-         end if;
-
-      elsif not A0B.Timer.Is_Set (Timer_Wakeup)
-        or else Deadline /= Timer_Deadline
-      then
-         if A0B.Timer.Is_Set (Timer_Wakeup) then
-            A0B.Timer.Cancel (Timer_Wakeup);
-         end if;
-
-         Timer_Deadline := Deadline;
-         A0B.Timer.Enqueue
-           (Timer_Wakeup, On_Timer_Callbacks.Create, Deadline);
-      end if;
-   end Update_Timer;
 
 end uTUI.Application;
