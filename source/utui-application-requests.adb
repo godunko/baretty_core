@@ -34,6 +34,12 @@ package body Requests is
        Self.Head /= null
        and then Self.Head.State in Wait_Transmission | Wait_Response;
 
+   procedure Process_Response
+     (Descriptor : Request_Descriptor;
+      Response   : uTUI.Events.Response_Data);
+
+   procedure Process_Timeout (Descriptor : Request_Descriptor);
+
    -------------
    -- Dequeue --
    -------------
@@ -93,6 +99,9 @@ package body Requests is
 
                return;
             end if;
+
+            uTUI.Implementation.ANSI_Input_Parsers
+              .Enable_CPR_Active_Position_Report (Input_Parser);
       end case;
    end Encode;
 
@@ -191,8 +200,7 @@ package body Requests is
       if Item /= null then
          loop
             Dequeue (Self, Current);
-
-            --  XXX Process timeout for Current !!!
+            Process_Timeout (Current.all);
 
             exit when Current = Item;
          end loop;
@@ -260,11 +268,12 @@ package body Requests is
          Dequeue (Self, Current);
 
          if Current = Item then
-            --  XXX Process completion for Current !!!
+            Process_Response (Current.all, Event.Response);
 
             exit;
+
          else
-            --  XXX Process timeout for Current !!!
+            Process_Timeout (Current.all);
 
             null;
          end if;
@@ -274,6 +283,49 @@ package body Requests is
 
       return True;
    end Process_Event;
+
+   ----------------------
+   -- Process_Response --
+   ----------------------
+
+   procedure Process_Response
+     (Descriptor : Request_Descriptor;
+      Response   : uTUI.Events.Response_Data)
+   is
+      use type uTUI.Events.Response_Kind;
+
+   begin
+      case Descriptor.Request is
+         when None =>
+            null;
+
+         when CUP_DSR_6 =>
+            pragma Assert (Response.Kind = uTUI.Events.CPR);
+
+            Shell.Dispatch_Event
+              ((Kind   => uTUI.Events.Screen_Resize,
+                Row    => Response.Row,
+                Column => Response.Column));
+      end case;
+   end Process_Response;
+
+   ---------------------
+   -- Process_Timeout --
+   ---------------------
+
+   procedure Process_Timeout (Descriptor : Request_Descriptor) is
+   begin
+      case Descriptor.Request is
+         when None =>
+            null;
+
+         when CUP_DSR_6 =>
+            Shell.Dispatch_Event
+              ((Kind   => uTUI.Events.Screen_Resize,
+                Row    => 25,
+                Column => 80));
+      end case;
+   end Process_Timeout;
 
    --------------------
    -- Query_Requests --

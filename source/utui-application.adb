@@ -52,6 +52,7 @@ package body uTUI.Application is
      A0B.Awaits.Create_Callback (Await);
    Timer_Manager   : aliased Timers.Manager;
    Request_Manager : aliased Requests.Manager (Timer_Manager'Access);
+   Request         : aliased Requests.Request_Descriptor;
 
    procedure On_Terminal_Input;
    --  Callback for terminal input events. This callback is called from the
@@ -169,6 +170,14 @@ package body uTUI.Application is
       Rendering_Active : Boolean := False;
 
    begin
+      Requests.Enqueue
+        (Request_Manager,
+         Request,
+         Requests.CUP_DSR_6,
+         A0B.Time.Milliseconds (200));
+      --  Enqueue initial request for screen size using CUP_DSR_6 with a 200
+      --  millisecond timeout.
+
       loop
          --  Apply wakeup activities
 
