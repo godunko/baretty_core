@@ -8,6 +8,7 @@
 
 with A0B.Callbacks;
 with A0B.Time;
+private with A0B.Time.Constants;
 private with A0B.Timer;
 
 with uTUI.Events;
@@ -53,6 +54,12 @@ private
       --  timers must outlive their registrations and the platform wakeup.
       --  All operations are called from the application task.
 
+      function Is_Active (Self : Timer) return Boolean;
+      --  Return `True` if the timer is currently active, `False` otherwise.
+
+      function Deadline (Self : Timer) return A0B.Time.Monotonic_Time;
+      --  Return the deadline of the timer.
+
       procedure Schedule
         (Self     : in out Manager;
          Item     : aliased in out Timer;
@@ -82,8 +89,6 @@ private
 
       package Internals is
 
-         function Is_Set (Self : Timer) return Boolean;
-
          procedure Next_Deadline
            (Self     : Manager;
             Deadline : out A0B.Time.Monotonic_Time;
@@ -103,6 +108,8 @@ private
 
    private
 
+      use type A0B.Time.Monotonic_Time;
+
       type Timer_Access is access all Timer with Storage_Size => 0;
 
       type Timer is limited record
@@ -121,6 +128,12 @@ private
          Wakeup_Deadline : A0B.Time.Monotonic_Time;
          --  Wakeup_Deadline is meaningful only while Wakeup is set.
       end record;
+
+      function Is_Active (Self : Timer) return Boolean is
+        (Self.Deadline /= A0B.Time.Constants.Monotonic_Time_First);
+
+      function Deadline (Self : Timer) return A0B.Time.Monotonic_Time
+      is (Self.Deadline);
 
    end Timers;
 

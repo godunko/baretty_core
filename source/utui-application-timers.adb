@@ -10,8 +10,6 @@ with A0B.Time.Clock;
 separate (uTUI.Application)
 package body Timers is
 
-   use type A0B.Time.Monotonic_Time;
-
    ------------
    -- Cancel --
    ------------
@@ -24,7 +22,7 @@ package body Timers is
       Current  : Timer_Access := Self.Queue.Head;
 
    begin
-      if not Internals.Is_Set (Item) then
+      if not Is_Active (Item) then
          return;
       end if;
 
@@ -45,7 +43,8 @@ package body Timers is
       end if;
 
       A0B.Callbacks.Unset (Item.Callback);
-      Item.Next := null;
+      Item.Deadline := A0B.Time.Constants.Monotonic_Time_First;
+      Item.Next     := null;
    end Cancel;
 
    --------------
@@ -68,13 +67,6 @@ package body Timers is
    ---------------
 
    package body Internals is
-
-      ------------
-      -- Is_Set --
-      ------------
-
-      function Is_Set (Self : Timer) return Boolean is
-        (A0B.Callbacks.Is_Set (Self.Callback));
 
       -------------------
       -- Next_Deadline --
