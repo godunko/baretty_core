@@ -322,7 +322,7 @@ package body Requests is
          when CUP_DSR_6 =>
             Shell.Dispatch_Event
               ((Kind   => uTUI.Events.Screen_Resize,
-                Row    => 25,
+                Row    => 24,
                 Column => 80));
       end case;
    end Process_Timeout;
