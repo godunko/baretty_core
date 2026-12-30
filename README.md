@@ -9,7 +9,7 @@ This repository contains core components to build Text User Interfaces on microc
  * parser of input ANSI sequences
  * encoder of output ANSI sequences
 
-BareTTY's Core occupy about 25-30K of flash on ARMv7-M (Cortex-M4), which make it possible to use TUI on microcontrollers with quite limited amount of memory.
+BareTTY's Core occupy about **25**-**30**K of flash on ARMv7-M (Cortex-M4), which make it possible to use TUI on microcontrollers with quite limited amount of memory.
 
 You can find too:
  * Widgets Toolkit in [BareTTY: Widgets Toolkit](https://github.com/godunko/baretty_widgets_tookit) repository
