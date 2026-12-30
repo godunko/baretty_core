@@ -154,7 +154,6 @@ package body uTUI.Application is
    procedure Run is
       use type uTUI.Events.Event_Kind;
 
-      Request  : uTUI.Shells.Request;
       Token    : uTUI.Terminal.Input_Token;
       Event    : uTUI.Events.Event;
       Last     : Natural_32;
@@ -181,30 +180,6 @@ package body uTUI.Application is
             Active (Terminal_Output) := False;
             Output_Active := False;
             Requests.Output_Completed (Request_Manager);
-         end if;
-
-         if not Output_Active and not Rendering_Active then
-            Shell.Need_Request (Request);
-
-            case Request.Kind is
-               when uTUI.Shells.None =>
-                  null;
-
-               when uTUI.Shells.CUP_DSR_6 =>
-                  Last := Buffer'First - 1;
-                  uTUI.Implementation.ANSI_Output_Encoders
-                    .Encode_CUP_Cursor_Position
-                       ((9_998, 9_998), Buffer, Last, Success);
-                  uTUI.Implementation.ANSI_Output_Encoders
-                    .Encode_DSR_Device_Status_Report
-                       (6, Buffer, Last, Success);
-                  uTUI.Implementation.ANSI_Input_Parsers
-                    .Enable_CPR_Active_Position_Report (Input_Parser);
-
-                  Output_Active := True;
-                  uTUI.Terminal.IO.Output
-                    (Buffer, Last, On_Terminal_Output_Callbacks.Create);
-            end case;
          end if;
 
          --  Handle terminal input

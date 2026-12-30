@@ -12,18 +12,6 @@ package uTUI.Shells
   with Pure
 is
 
-   type Request_Kind is (None, CUP_DSR_6);
-
-   type Request (Kind : Request_Kind := None) is record
-      case Kind is
-         when None =>
-            null;
-
-         when CUP_DSR_6 =>
-            null;
-      end case;
-   end record;
-
    type Abstract_Shell is limited interface;
 
    type Shell_Access is access all Abstract_Shell'Class with Storage_Size => 0;
@@ -44,12 +32,5 @@ is
      (Self  : in out Abstract_Shell;
       Event : uTUI.Events.Event)
    is abstract;
-
-   not overriding procedure Need_Request
-     (Self    : in out Abstract_Shell;
-      Request : in out uTUI.Shells.Request)
-   is abstract;
-   --  Called from the application's event loop to allow the shell to request
-   --  information from the terminal.
 
 end uTUI.Shells;

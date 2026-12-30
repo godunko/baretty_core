@@ -8,7 +8,13 @@ package uTUI.Events
   with Pure, No_Elaboration_Code_All
 is
 
-   type Event_Kind is (None, Response, Char, Key, Sensor);
+   type Event_Kind is
+     (None,
+      Response,
+      Screen_Resize,
+      Char,
+      Key,
+      Sensor);
 
    type Key_Kind is
      (Key_Escape,
@@ -52,6 +58,10 @@ is
 
          when Response =>
             Response : Response_Data;
+
+         when Screen_Resize =>
+            Row    : uTUI.Row_Extent;
+            Column : uTUI.Column_Extent;
 
          when Char | Key =>
             Modifiers : Modifier_Set;
