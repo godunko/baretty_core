@@ -139,4 +139,100 @@ private
 
    type Timer is new Timers.Timer;
 
+   package Requests is
+
+      use type A0B.Time.Time_Span;
+
+      --  Request management facet. Request `Manager` handles the queue of
+      --  pending requests and their timeouts.
+      --
+      --  Several requests can be queued and managed simultaneously. Timeout
+      --  of the individual requests is started when their output is completed.
+      --  When request timeout, or response is received, all previous requests
+      --  are processed as timeouted.
+
+      type Request_Kind is (None, CUP_DSR_6);
+
+      type Request_Descriptor is limited private
+      with Preelaborable_Initialization;
+
+      type Manager (Timer_Queue : not null access Timers.Manager) is
+        limited private with Preelaborable_Initialization;
+
+      function Is_Active (Item : Request_Descriptor) return Boolean;
+      --  `True` when descriptor is used to manage request.
+
+      procedure Enqueue
+        (Self       : in out Manager;
+         Descriptor : aliased in out Request_Descriptor;
+         Request    : Request_Kind;
+         Timeout    : A0B.Time.Time_Span)
+      with
+        Pre =>
+          not Is_Active (Descriptor) and Timeout >= 0.0 and Request /= None;
+      --  Enqueue a new request with the specified timeout using specified
+      --  descriptor.
+
+      procedure Query_Requests
+        (Self      : in out Manager;
+         Available : out Boolean;
+         Encoded   : in out uTUI.Code_Unit_Array;
+         Last      : in out uTUI.Natural_32;
+         Success   : in out Boolean);
+      --  Encode as many requests as fit. `Available` is `True` when at least
+      --  one request was encoded.
+
+      procedure Output_Completed (Self : aliased in out Manager);
+      --  Start timeouts for the requests in the just-transmitted batch.
+
+      function Process_Event
+        (Self  : aliased in out Manager;
+         Event : uTUI.Events.Event) return Boolean;
+      --  Find the earliest transmitted request matching the response. Process
+      --  all earlier requests as timedout in transmission order before this
+      --  request, when process this request itself.
+      --
+      --  Return `True` when the response was processed, and `False` otherwise.
+
+      procedure Finalize (Self : in out Manager);
+
+   private
+
+      type Request_Access is access all Request_Descriptor
+      with Storage_Size => 0;
+
+      type Request_State is
+        (Inactive, Wait_Encoding, Wait_Transmission, Wait_Response);
+
+      type Request_Descriptor is limited record
+         Request  : Request_Kind;
+         State    : Request_State := Inactive;
+         Timeout  : A0B.Time.Time_Span;
+         Next     : Request_Access;
+
+         Deadline : A0B.Time.Monotonic_Time;
+         --  Deadline, meaningful only in `Wait_Response` state.
+      end record;
+
+      type Manager
+        (Timer_Queue : not null access Timers.Manager) is limited
+      record
+         Head              : Request_Access;
+         Tail              : Request_Access;
+         --  `Head` and `Tail` of a linked list of all requests in the manager.
+
+         Wait_Encoding     : Request_Access;
+         --  Pointer to the first request that is waiting for encoding for
+         --  transmission.
+
+         Wait_Transmission : Request_Access;
+         --  Pointer to the first request that is waiting for transmission
+         --  completion.
+
+         Timeout           : aliased Timers.Timer;
+         --  Timer for managing request timeouts.
+      end record;
+
+   end Requests;
+
 end uTUI.Application;

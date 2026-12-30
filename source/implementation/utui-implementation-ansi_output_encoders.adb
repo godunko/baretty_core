@@ -14,7 +14,8 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
    procedure Encode
      (Item    : uTUI.Code_Point;
       Encoded : in out uTUI.Code_Unit_Array;
-      Last    : in out Natural_32);
+      Last    : in out Natural_32;
+      Success : in out Boolean);
 
    ------------
    -- Append --
@@ -23,8 +24,19 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
    procedure Append
      (Item    : uTUI.Code_Unit;
       Encoded : in out uTUI.Code_Unit_Array;
-      Last    : in out Natural_32) is
+      Last    : in out Natural_32;
+      Success : in out Boolean) is
    begin
+      if not Success then
+         return;
+      end if;
+
+      if Last >= Encoded'Last then
+         Success := False;
+
+         return;
+      end if;
+
       Last           := @ + 1;
       Encoded (Last) := Item;
    end Append;
@@ -36,34 +48,58 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
    procedure Encode
      (Item    : uTUI.Code_Point;
       Encoded : in out uTUI.Code_Unit_Array;
-      Last    : in out Natural_32)
+      Last    : in out Natural_32;
+      Success : in out Boolean)
    is
-      Code : constant Unsigned_32 := Unsigned_32 (Item);
+      Backup : constant Natural_32 := Last;
+      Code   : constant Unsigned_32 := Unsigned_32 (Item);
 
    begin
+      if not Success then
+         return;
+      end if;
+
       if Code in 16#D800# .. 16#DFFF# then
          raise Constraint_Error with "Surrogate is not a Unicode scalar value";
 
       elsif Code <= 16#7F# then
-         Append (uTUI.Code_Unit (Code), Encoded, Last);
+         Append (uTUI.Code_Unit (Code), Encoded, Last, Success);
 
       elsif Code <= 16#7FF# then
-         Append (uTUI.Code_Unit (16#C0# + Code / 64), Encoded, Last);
-         Append (uTUI.Code_Unit (16#80# + Code mod 64), Encoded, Last);
+         Append (uTUI.Code_Unit (16#C0# + Code / 64), Encoded, Last, Success);
+         Append
+           (uTUI.Code_Unit (16#80# + Code mod 64), Encoded, Last, Success);
 
       elsif Code <= 16#FFFF# then
-         Append (uTUI.Code_Unit (16#E0# + Code / 4096), Encoded, Last);
          Append
-           (uTUI.Code_Unit (16#80# + Code / 64 mod 64), Encoded, Last);
-         Append (uTUI.Code_Unit (16#80# + Code mod 64), Encoded, Last);
+           (uTUI.Code_Unit (16#E0# + Code / 4096), Encoded, Last, Success);
+         Append
+           (uTUI.Code_Unit (16#80# + Code / 64 mod 64),
+            Encoded,
+            Last,
+            Success);
+         Append
+           (uTUI.Code_Unit (16#80# + Code mod 64), Encoded, Last, Success);
 
       else
-         Append (uTUI.Code_Unit (16#F0# + Code / 262_144), Encoded, Last);
          Append
-           (uTUI.Code_Unit (16#80# + Code / 4096 mod 64), Encoded, Last);
+           (uTUI.Code_Unit (16#F0# + Code / 262_144), Encoded, Last, Success);
          Append
-           (uTUI.Code_Unit (16#80# + Code / 64 mod 64), Encoded, Last);
-         Append (uTUI.Code_Unit (16#80# + Code mod 64), Encoded, Last);
+           (uTUI.Code_Unit (16#80# + Code / 4096 mod 64),
+            Encoded,
+            Last,
+            Success);
+         Append
+           (uTUI.Code_Unit (16#80# + Code / 64 mod 64),
+            Encoded,
+            Last,
+            Success);
+         Append
+           (uTUI.Code_Unit (16#80# + Code mod 64), Encoded, Last, Success);
+      end if;
+
+      if not Success then
+         Last := Backup;
       end if;
    end Encode;
 
@@ -74,37 +110,64 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
    procedure Encode
      (Item    : uTUI.Natural_32;
       Encoded : in out uTUI.Code_Unit_Array;
-      Last    : in out Natural_32)
+      Last    : in out Natural_32;
+      Success : in out Boolean)
    is
       Aux : constant Unsigned_32 := Unsigned_32 (Item);
 
    begin
+      if not Success then
+         return;
+      end if;
+
       if Aux > 9_999 then
          raise Program_Error with "Value too large for encoding";
 
       elsif Aux >= 1_000 then
          Append
-           (uTUI.Code_Unit (16#30# + (Aux / 1_000 mod 10)), Encoded, Last);
+           (uTUI.Code_Unit (16#30# + (Aux / 1_000 mod 10)),
+            Encoded,
+            Last,
+            Success);
          Append
-           (uTUI.Code_Unit (16#30# + (Aux / 100 mod 10)), Encoded, Last);
+           (uTUI.Code_Unit (16#30# + (Aux / 100 mod 10)),
+            Encoded,
+            Last,
+            Success);
          Append
-           (uTUI.Code_Unit (16#30# + (Aux / 10 mod 10)), Encoded, Last);
-         Append (uTUI.Code_Unit (16#30# + (Aux mod 10)), Encoded, Last);
+           (uTUI.Code_Unit (16#30# + (Aux / 10 mod 10)),
+            Encoded,
+            Last,
+            Success);
+         Append
+           (uTUI.Code_Unit (16#30# + (Aux mod 10)), Encoded, Last, Success);
 
       elsif Aux >= 100 then
          Append
-           (uTUI.Code_Unit (16#30# + (Aux / 100 mod 10)), Encoded, Last);
+           (uTUI.Code_Unit (16#30# + (Aux / 100 mod 10)),
+            Encoded,
+            Last,
+            Success);
          Append
-           (uTUI.Code_Unit (16#30# + (Aux / 10 mod 10)), Encoded, Last);
-         Append (uTUI.Code_Unit (16#30# + (Aux mod 10)), Encoded, Last);
+           (uTUI.Code_Unit (16#30# + (Aux / 10 mod 10)),
+            Encoded,
+            Last,
+            Success);
+         Append
+           (uTUI.Code_Unit (16#30# + (Aux mod 10)), Encoded, Last, Success);
 
       elsif Aux >= 10 then
          Append
-           (uTUI.Code_Unit (16#30# + (Aux / 10 mod 10)), Encoded, Last);
-         Append (uTUI.Code_Unit (16#30# + (Aux mod 10)), Encoded, Last);
+           (uTUI.Code_Unit (16#30# + (Aux / 10 mod 10)),
+            Encoded,
+            Last,
+            Success);
+         Append
+           (uTUI.Code_Unit (16#30# + (Aux mod 10)), Encoded, Last, Success);
 
       else
-         Append (uTUI.Code_Unit (16#30# + (Aux mod 10)), Encoded, Last);
+         Append
+           (uTUI.Code_Unit (16#30# + (Aux mod 10)), Encoded, Last, Success);
       end if;
    end Encode;
 
@@ -114,10 +177,11 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
 
    procedure Encode_CSI_Control_Sequence_Introducer
      (Encoded : in out uTUI.Code_Unit_Array;
-      Last    : in out Natural_32) is
+      Last    : in out Natural_32;
+      Success : in out Boolean) is
    begin
-      Append (ESCAPE, Encoded, Last);
-      Append (LEFT_SQUARE_BRACKET_0511, Encoded, Last);
+      Append (ESCAPE, Encoded, Last, Success);
+      Append (LEFT_SQUARE_BRACKET_0511, Encoded, Last, Success);
    end Encode_CSI_Control_Sequence_Introducer;
 
    --------------------------------
@@ -127,13 +191,25 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
    procedure Encode_CUP_Cursor_Position
      (Position : uTUI.Points.Point;
       Encoded  : in out uTUI.Code_Unit_Array;
-      Last     : in out Natural_32) is
+      Last     : in out Natural_32;
+      Success  : in out Boolean)
+   is
+      Backup : constant Natural_32 := Last;
+
    begin
-      Encode_CSI_Control_Sequence_Introducer (Encoded, Last);
-      Encode (Natural_32 (Position.Row) + 1, Encoded, Last);
-      Append (SEMICOLON_0311, Encoded, Last);
-      Encode (Natural_32 (Position.Column) + 1, Encoded, Last);
-      Append (LATIN_CAPITAL_LETTER_H_0408, Encoded, Last);
+      if not Success then
+         return;
+      end if;
+
+      Encode_CSI_Control_Sequence_Introducer (Encoded, Last, Success);
+      Encode (Natural_32 (Position.Row) + 1, Encoded, Last, Success);
+      Append (SEMICOLON_0311, Encoded, Last, Success);
+      Encode (Natural_32 (Position.Column) + 1, Encoded, Last, Success);
+      Append (LATIN_CAPITAL_LETTER_H_0408, Encoded, Last, Success);
+
+      if not Success then
+         Last := Backup;
+      end if;
    end Encode_CUP_Cursor_Position;
 
    -------------------------------------
@@ -143,11 +219,23 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
    procedure Encode_DSR_Device_Status_Report
      (Code    : uTUI.Natural_32;
       Encoded : in out uTUI.Code_Unit_Array;
-      Last    : in out uTUI.Natural_32) is
+      Last    : in out uTUI.Natural_32;
+      Success : in out Boolean)
+   is
+      Backup : constant Natural_32 := Last;
+
    begin
-      Encode_CSI_Control_Sequence_Introducer (Encoded, Last);
-      Encode (Code, Encoded, Last);
-      Append (LATIN_SMALL_LETTER_N_0614, Encoded, Last);
+      if not Success then
+         return;
+      end if;
+
+      Encode_CSI_Control_Sequence_Introducer (Encoded, Last, Success);
+      Encode (Code, Encoded, Last, Success);
+      Append (LATIN_SMALL_LETTER_N_0614, Encoded, Last, Success);
+
+      if not Success then
+         Last := Backup;
+      end if;
    end Encode_DSR_Device_Status_Report;
 
    ------------
@@ -158,7 +246,8 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
      (Cells   : uTUI.Cell_Buffers.Static_Cell_Buffer'Class;
       Area    : uTUI.Rectangles.Rectangle;
       Encoded : out uTUI.Code_Unit_Array;
-      Last    : out Natural_32)
+      Last    : out Natural_32;
+      Success : in out Boolean)
    is
       use type uTUI.Cell_Buffers.Cell_State;
 
@@ -171,6 +260,10 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
       Needs_CUP : Boolean;
 
    begin
+      if not Success then
+         return;
+      end if;
+
       Last := Encoded'First - 1;
 
       if uTUI.Rectangles.Is_Empty (Bounds) then
@@ -211,11 +304,12 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
                   Style := Cell.Style;
 
                   if Needs_CUP then
-                     Encode_CUP_Cursor_Position ((Row, Column), Encoded, Last);
+                     Encode_CUP_Cursor_Position
+                       ((Row, Column), Encoded, Last, Success);
                      Needs_CUP := False;
                   end if;
 
-                  Encode (Cell.Code, Encoded, Last);
+                  Encode (Cell.Code, Encoded, Last, Success);
                   Column :=
                     (if Cell.Kind = uTUI.Cell_Buffers.Leading
                      then @ + 2 else @ + 1);

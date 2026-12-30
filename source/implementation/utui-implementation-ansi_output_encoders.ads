@@ -18,7 +18,8 @@ is
      (Cells   : uTUI.Cell_Buffers.Static_Cell_Buffer'Class;
       Area    : uTUI.Rectangles.Rectangle;
       Encoded : out uTUI.Code_Unit_Array;
-      Last    : out uTUI.Natural_32);
+      Last    : out uTUI.Natural_32;
+      Success : in out Boolean);
    --  Encode the intersection of Area and the dirty bounds. Empty cells and
    --  trailing halves without their leading cell in that intersection are
    --  skipped. A leading cell at the right edge outputs its whole character.
@@ -29,13 +30,15 @@ is
    procedure Encode_CUP_Cursor_Position
      (Position : uTUI.Points.Point;
       Encoded  : in out uTUI.Code_Unit_Array;
-      Last     : in out uTUI.Natural_32);
+      Last     : in out uTUI.Natural_32;
+      Success  : in out Boolean);
    --  Encode CUP (Cursor Position)
 
    procedure Encode_DSR_Device_Status_Report
      (Code    : uTUI.Natural_32;
       Encoded : in out uTUI.Code_Unit_Array;
-      Last    : in out uTUI.Natural_32);
+      Last    : in out uTUI.Natural_32;
+      Success : in out Boolean);
    --  Encode DSR (Device Status Report)
 
 private
@@ -50,11 +53,18 @@ private
    procedure Append
      (Item    : uTUI.Code_Unit;
       Encoded : in out uTUI.Code_Unit_Array;
-      Last    : in out uTUI.Natural_32);
+      Last    : in out uTUI.Natural_32;
+      Success : in out Boolean);
+   --  Append a code unit to the encoded output.
+   --
+   --  It doesn't preserve the `Last` in case of failure.
 
    procedure Encode_CSI_Control_Sequence_Introducer
      (Encoded : in out uTUI.Code_Unit_Array;
-      Last    : in out Natural_32);
+      Last    : in out Natural_32;
+      Success : in out Boolean);
    --  Encodes the CSI (Control Sequence Introducer) sequence.
+   --
+   --  It doesn't preserve the `Last` in case of failure.
 
 end uTUI.Implementation.ANSI_Output_Encoders;

@@ -50,7 +50,8 @@ package body uTUI.Application is
    Await           : aliased A0B.Awaits.Await;
    Wakeup_Callback : constant A0B.Callbacks.Callback :=
      A0B.Awaits.Create_Callback (Await);
-   Timer_Manager   : Timers.Manager;
+   Timer_Manager   : aliased Timers.Manager;
+   Request_Manager : aliased Requests.Manager (Timer_Manager'Access);
 
    procedure On_Terminal_Input;
    --  Callback for terminal input events. This callback is called from the
@@ -88,6 +89,7 @@ package body uTUI.Application is
       --  cancelling any pending timers. Move this logic to the event loop
       --  finalization.
 
+      Requests.Finalize (Request_Manager);
       Timers.Finalize (Timer_Manager);
 
       --  Finalize the terminal I/O subsystem.
@@ -162,6 +164,8 @@ package body uTUI.Application is
       Area     : uTUI.Rectangles.Rectangle;
       Deadline : A0B.Time.Monotonic_Time;
       Callback : A0B.Callbacks.Callback;
+      Request_Available : Boolean;
+      Request_Success   : Boolean;
       Output_Active    : Boolean := False;
       Rendering_Active : Boolean := False;
 
@@ -176,6 +180,7 @@ package body uTUI.Application is
          if Active (Terminal_Output) then
             Active (Terminal_Output) := False;
             Output_Active := False;
+            Requests.Output_Completed (Request_Manager);
          end if;
 
          if not Output_Active and not Rendering_Active then
@@ -189,10 +194,10 @@ package body uTUI.Application is
                   Last := Buffer'First - 1;
                   uTUI.Implementation.ANSI_Output_Encoders
                     .Encode_CUP_Cursor_Position
-                       ((9_998, 9_998), Buffer, Last => Last);
+                       ((9_998, 9_998), Buffer, Last, Success);
                   uTUI.Implementation.ANSI_Output_Encoders
                     .Encode_DSR_Device_Status_Report
-                       (6, Buffer, Last => Last);
+                       (6, Buffer, Last, Success);
                   uTUI.Implementation.ANSI_Input_Parsers
                     .Enable_CPR_Active_Position_Report (Input_Parser);
 
@@ -214,7 +219,9 @@ package body uTUI.Application is
                  uTUI.Implementation.ANSI_Input_Parsers.Get_Event
                    (Input_Parser);
 
-               if Event.Kind /= uTUI.Events.None then
+               if Event.Kind /= uTUI.Events.None
+                 and then not Requests.Process_Event (Request_Manager, Event)
+               then
                   Shell.Dispatch_Event (Event);
                end if;
 
@@ -289,7 +296,8 @@ package body uTUI.Application is
                     (Cells   => Canvas.Buffer.all,
                      Area    => Area,
                      Encoded => Buffer,
-                     Last    => Last);
+                     Last    => Last,
+                     Success => Success);
 
                   if Last >= Buffer'First then
                      Output_Active := True;
@@ -301,6 +309,28 @@ package body uTUI.Application is
                   Rendering_Active := False;
                   Active (Redraw_Check) := True;
                end if;
+            end if;
+         end if;
+
+         --  Query requests after all event and drawing handlers, so requests
+         --  enqueued by a handler are considered before the loop can sleep.
+
+         if not Output_Active and not Rendering_Active then
+            Last := Buffer'First - 1;
+            Request_Success := True;
+            Requests.Query_Requests
+              (Request_Manager, Request_Available, Buffer, Last,
+               Request_Success);
+
+            if not Request_Success and then not Request_Available then
+               raise Program_Error with
+                 "terminal request does not fit the output buffer";
+            end if;
+
+            if Request_Available then
+               Output_Active := True;
+               uTUI.Terminal.IO.Output
+                 (Buffer, Last, On_Terminal_Output_Callbacks.Create);
             end if;
          end if;
 
@@ -347,5 +377,11 @@ package body uTUI.Application is
    ------------
 
    package body Timers is separate;
+
+   --------------
+   -- Requests --
+   --------------
+
+   package body Requests is separate;
 
 end uTUI.Application;
