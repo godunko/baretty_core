@@ -15,13 +15,12 @@ package uTUI.Implementation.Render_Planners
   with Pure
 is
 
-   type Render_Planner
-     (Buffer : not null access uTUI.Cell_Buffers.Static_Cell_Buffer'Class;
-      Canvas : not null access uTUI.Canvases.Canvas'Class)
-   is private;
+   type Render_Planner is private;
 
    procedure Initialize
      (Self     : in out Render_Planner;
+      Cells    : aliased in out uTUI.Cell_Buffers.Static_Cell_Buffer'Class;
+      Canvas   : aliased in out uTUI.Canvases.Canvas'Class;
       Viewport : uTUI.Rectangles.Rectangle;
       Target   : uTUI.Rectangles.Rectangle)
    with Pre =>
@@ -45,17 +44,16 @@ is
 
 private
 
-   type Render_Planner
-     (Buffer : not null access uTUI.Cell_Buffers.Static_Cell_Buffer'Class;
-      Canvas : not null access uTUI.Canvases.Canvas'Class)
-   is record
+   type Render_Planner is record
+      Cells         : access uTUI.Cell_Buffers.Static_Cell_Buffer'Class;
+      Canvas        : access uTUI.Canvases.Canvas'Class;
       Viewport      : uTUI.Rectangles.Rectangle;
       Target        : uTUI.Rectangles.Rectangle;
       Cursor_Column : uTUI.Column_Coordinate := 0;
       Cursor_Row    : uTUI.Row_Coordinate    := 0;
       Strip_Width   : uTUI.Column_Extent     := 0;
       Strip_Height  : uTUI.Row_Extent        := 0;
-      Done          : Boolean                := True;
+      Done          : Boolean := True;
    end record;
 
 end uTUI.Implementation.Render_Planners;

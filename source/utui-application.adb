@@ -43,8 +43,7 @@ package body uTUI.Application is
    Canvas          : aliased uTUI.Canvases.Canvas (Frame'Access);
    Shell           : uTUI.Shells.Shell_Access;
    Buffer          : aliased uTUI.Code_Unit_Array := [1 .. 256 => <>];
-   Planner         : uTUI.Implementation.Render_Planners.Render_Planner
-                       (Frame'Access, Canvas'Access);
+   Planner         : uTUI.Implementation.Render_Planners.Render_Planner;
    Sensor          : uTUI.Events.Sensor_Identifier;
    Wakeup          : aliased Wakeup_Flags.Flags;
    Active          : aliased Activities := [others => False];
@@ -269,6 +268,8 @@ package body uTUI.Application is
                   Rendering_Active := True;
                   uTUI.Implementation.Render_Planners.Initialize
                     (Self     => Planner,
+                     Cells    => Frame,
+                     Canvas   => Canvas,
                      Viewport => Viewport,
                      Target   => Bounds);
                end if;

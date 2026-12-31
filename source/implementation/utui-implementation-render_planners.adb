@@ -12,9 +12,13 @@ package body uTUI.Implementation.Render_Planners is
 
    procedure Initialize
      (Self     : in out Render_Planner;
+      Cells    : aliased in out uTUI.Cell_Buffers.Static_Cell_Buffer'Class;
+      Canvas   : aliased in out uTUI.Canvases.Canvas'Class;
       Viewport : uTUI.Rectangles.Rectangle;
       Target   : uTUI.Rectangles.Rectangle) is
    begin
+      Self.Cells         := Cells'Unchecked_Access;
+      Self.Canvas        := Canvas'Unchecked_Access;
       Self.Viewport      := Viewport;
       Self.Target        := Target;
       Self.Cursor_Column := Target.Left;
@@ -45,7 +49,7 @@ package body uTUI.Implementation.Render_Planners is
    begin
       Area := (others => <>);
 
-      if Self.Done or else Self.Buffer.Rows_Capacity = 0 then
+      if Self.Done or else Self.Cells.Rows_Capacity = 0 then
          Self.Done := True;
 
          return False;
@@ -69,7 +73,7 @@ package body uTUI.Implementation.Render_Planners is
             Desired_Right := Desired_Right + Guard_Width;
          end if;
 
-         Self.Buffer.Query_Extent
+         Self.Cells.Query_Extent
            (Desired_Width => Desired_Right - Drawing_Left,
             Rows          => Self.Strip_Height,
             Columns       => Buffer_Width);
@@ -110,8 +114,8 @@ package body uTUI.Implementation.Render_Planners is
          Drawing_Area.Right := Drawing_Area.Right + Guard_Width;
       end if;
 
-      Self.Buffer.Set_Width (Drawing_Area.Right - Drawing_Area.Left);
-      Self.Buffer.Set_Origin
+      Self.Cells.Set_Width (Drawing_Area.Right - Drawing_Area.Left);
+      Self.Cells.Set_Origin
         ((Row    => Drawing_Area.Top,
           Column => Drawing_Area.Left));
       Self.Canvas.Configure
