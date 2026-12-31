@@ -6,6 +6,7 @@
 
 pragma Ada_2022;
 
+with uTUI.Implementation.Line_Drawing;
 with uTUI.Implementation.Unicode_Width;
 
 package body uTUI.Canvases is
@@ -144,6 +145,120 @@ package body uTUI.Canvases is
       Self.Effective_Area :=
         uTUI.Rectangles.Intersection (Self.Write_Area, Self.Clip_Area);
    end Configure;
+
+   --------------------------
+   -- Draw_Horizontal_Line --
+   --------------------------
+
+   procedure Draw_Horizontal_Line
+     (Self       : in out Canvas'Class;
+      Start      : uTUI.Points.Point;
+      Length     : uTUI.Column_Displacement;
+      Weight     : Line_Weight;
+      Style      : uTUI.Styles.Style)
+   is
+      function Get_Edges
+        (Row    : Row_Coordinate;
+         Column : Column_Coordinate)
+         return uTUI.Implementation.Line_Drawing.Edge_Set;
+
+      ---------------
+      -- Get_Edges --
+      ---------------
+
+      function Get_Edges
+        (Row    : Row_Coordinate;
+         Column : Column_Coordinate)
+         return uTUI.Implementation.Line_Drawing.Edge_Set
+      is
+         Cell : constant uTUI.Cell_Buffers.Cell :=
+           uTUI.Cell_Buffers.Get (Self.Buffer.all, (Row, Column));
+
+      begin
+         return uTUI.Implementation.Line_Drawing.Edge_Set_Of (Cell.Code);
+      end Get_Edges;
+
+      Screen_Row   : constant uTUI.Row_Coordinate :=
+        Start.Row + Self.Translation.Rows;
+      Screen_Left  : constant uTUI.Column_Coordinate :=
+        (if Length > 0
+         then Start.Column + Self.Translation.Columns
+         else Start.Column + Self.Translation.Columns + Length + 1);
+      Screen_Right : constant uTUI.Column_Coordinate :=
+        (if Length > 0
+         then Start.Column + Self.Translation.Columns + Length - 1
+         else Start.Column + Self.Translation.Columns);
+      First        : uTUI.Column_Coordinate;
+      Last         : uTUI.Column_Coordinate;
+      Edges        : uTUI.Implementation.Line_Drawing.Edge_Set;
+
+   begin
+      if Length = 0
+        or uTUI.Rectangles.Is_Empty (Self.Effective_Area)
+        or not uTUI.Rectangles.Contains (Self.Effective_Area, Screen_Row)
+      then
+         return;
+      end if;
+
+      First :=
+        uTUI.Column_Coordinate'Max (Screen_Left, Self.Effective_Area.Left);
+      Last  :=
+        uTUI.Column_Coordinate'Min
+          (Screen_Right, Self.Effective_Area.Right - 1);
+
+      if First > Last then
+         return;
+      end if;
+
+      if First = Screen_Left and Length /= -1 then
+         Edges := Get_Edges (Screen_Row, First);
+
+         Edges.Right :=
+           (if Weight = None
+            then None else Line_Weight'Max (Edges.Right, Weight));
+
+         Draw_Narrow
+           (Canvas (Self),
+            (Screen_Row, First),
+            Style,
+            uTUI.Implementation.Line_Drawing.Character_Of (Edges));
+
+         First := @ + 1;
+      end if;
+
+      if Last = Screen_Right and Length /= 1 then
+         Edges := Get_Edges (Screen_Row, Last);
+
+         Edges.Left :=
+           (if Weight = None
+            then None else Line_Weight'Max (Edges.Left, Weight));
+
+         Draw_Narrow
+           (Canvas (Self),
+            (Screen_Row, Last),
+            Style,
+            uTUI.Implementation.Line_Drawing.Character_Of (Edges));
+
+         Last := Last - 1;
+      end if;
+
+      for Column in First .. Last loop
+         Edges := Get_Edges (Screen_Row, Column);
+
+         Edges.Left  :=
+           (if Weight = None
+            then None else Line_Weight'Max (Edges.Left, Weight));
+         Edges.Right :=
+           (if Weight = None
+            then None else Line_Weight'Max (Edges.Right, Weight));
+
+         Draw_Narrow
+           (Canvas (Self),
+            (Screen_Row, Column),
+            Style,
+            uTUI.Implementation.Line_Drawing.Character_Of (Edges));
+      end loop;
+   end Draw_Horizontal_Line;
 
    ------------------
    -- Draw_Leading --
@@ -305,6 +420,113 @@ package body uTUI.Canvases is
 
       uTUI.Cell_Buffers.Set (Self.Buffer.all, Position, Cell);
    end Draw_Trailing;
+
+   ------------------------
+   -- Draw_Vertical_Line --
+   ------------------------
+
+   procedure Draw_Vertical_Line
+     (Self       : in out Canvas'Class;
+      Start      : uTUI.Points.Point;
+      Length     : uTUI.Row_Displacement;
+      Weight     : Line_Weight;
+      Style      : uTUI.Styles.Style)
+   is
+      function Get_Edges
+        (Row    : Row_Coordinate;
+         Column : Column_Coordinate)
+         return uTUI.Implementation.Line_Drawing.Edge_Set;
+
+      ---------------
+      -- Get_Edges --
+      ---------------
+
+      function Get_Edges
+        (Row    : Row_Coordinate;
+         Column : Column_Coordinate)
+         return uTUI.Implementation.Line_Drawing.Edge_Set
+      is
+         Cell : constant uTUI.Cell_Buffers.Cell :=
+           uTUI.Cell_Buffers.Get (Self.Buffer.all, (Row, Column));
+
+      begin
+         return uTUI.Implementation.Line_Drawing.Edge_Set_Of (Cell.Code);
+      end Get_Edges;
+
+      Screen_Column : constant uTUI.Column_Coordinate :=
+        Start.Column + Self.Translation.Columns;
+      Screen_Top    : constant uTUI.Row_Coordinate :=
+        (if Length > 0
+         then Start.Row + Self.Translation.Rows
+         else Start.Row + Self.Translation.Rows + Length + 1);
+      Screen_Bottom : constant uTUI.Row_Coordinate :=
+        (if Length > 0
+         then Start.Row + Self.Translation.Rows + Length - 1
+         else Start.Row + Self.Translation.Rows);
+      First         : uTUI.Row_Coordinate;
+      Last          : uTUI.Row_Coordinate;
+      Edges         : uTUI.Implementation.Line_Drawing.Edge_Set;
+
+   begin
+      if Length = 0
+        or uTUI.Rectangles.Is_Empty (Self.Effective_Area)
+        or not uTUI.Rectangles.Contains (Self.Effective_Area, Screen_Column)
+      then
+         return;
+      end if;
+
+      First := uTUI.Row_Coordinate'Max (Screen_Top, Self.Effective_Area.Top);
+      Last :=
+        uTUI.Row_Coordinate'Min
+          (Screen_Bottom, Self.Effective_Area.Bottom - 1);
+
+      if First > Last then
+         return;
+      end if;
+
+      if First = Screen_Top and uTUI.Integer_32 (Length) /= -1 then
+         Edges := Get_Edges (First, Screen_Column);
+
+         Edges.Bottom :=
+           (if Weight = None
+            then None else Line_Weight'Max (Edges.Bottom, Weight));
+
+         Draw_Narrow
+           (Canvas (Self), (First, Screen_Column), Style,
+            uTUI.Implementation.Line_Drawing.Character_Of (Edges));
+
+         First := @ + 1;
+      end if;
+
+      if Last = Screen_Bottom and Length /= 1 then
+         Edges := Get_Edges (Last, Screen_Column);
+
+         Edges.Top :=
+           (if Weight = None
+            then None else Line_Weight'Max (Edges.Top, Weight));
+
+         Draw_Narrow
+           (Canvas (Self), (Last, Screen_Column), Style,
+            uTUI.Implementation.Line_Drawing.Character_Of (Edges));
+
+         Last := @ - 1;
+      end if;
+
+      for Row in First .. Last loop
+         Edges := Get_Edges (Row, Screen_Column);
+
+         Edges.Top :=
+           (if Weight = None
+            then None else Line_Weight'Max (Edges.Top, Weight));
+         Edges.Bottom :=
+           (if Weight = None
+            then None else Line_Weight'Max (Edges.Bottom, Weight));
+
+         Draw_Narrow
+           (Canvas (Self), (Row, Screen_Column), Style,
+            uTUI.Implementation.Line_Drawing.Character_Of (Edges));
+      end loop;
+   end Draw_Vertical_Line;
 
    ---------------
    -- Draw_Wide --

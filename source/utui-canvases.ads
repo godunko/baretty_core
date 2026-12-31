@@ -82,6 +82,30 @@ is
      (Self : in out Canvas;
       Text : uTUI.Strings.String_Literal_View);
 
+   type Line_Weight is (None, Line, Heavy, Double);
+
+   procedure Draw_Horizontal_Line
+     (Self       : in out Canvas'Class;
+      Start      : uTUI.Points.Point;
+      Length     : uTUI.Column_Displacement;
+      Weight     : Line_Weight;
+      Style      : uTUI.Styles.Style);
+   --  Draw a horizontal line from `Start` with `Length` cells, including
+   --  `Start`. Positive length draws to the right, negative length draws to
+   --  the left. Zero length draws nothing. A length of 1 or -1 draws only the
+   --  right or left half-edge, respectively.
+
+   procedure Draw_Vertical_Line
+     (Self       : in out Canvas'Class;
+      Start      : uTUI.Points.Point;
+      Length     : uTUI.Row_Displacement;
+      Weight     : Line_Weight;
+      Style      : uTUI.Styles.Style);
+   --  Draw a vertical line from `Start` with `Length` cells, including
+   --  `Start`. Positive length draws downwards, negative length draws upwards.
+   --  Zero length draws nothing. A length of 1 or -1 draws only the bottom
+   --  or top half-edge, respectively.
+
 private
 
    type Canvas_State is limited record
