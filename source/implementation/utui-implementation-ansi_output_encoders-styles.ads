@@ -21,7 +21,8 @@ is
    procedure Encode
      (Style   : uTUI.Styles.Cell_Style;
       Encoded : in out uTUI.Code_Unit_Array;
-      Last    : in out Natural_32);
+      Last    : in out Natural_32;
+      Success : in out Boolean);
    --  Encode a single cell style into ANSI escape sequences. It resets the
    --  style to the default state before applying the specified cell style.
 
@@ -29,7 +30,8 @@ is
      (Active  : uTUI.Styles.Cell_Style;
       Style   : uTUI.Styles.Cell_Style;
       Encoded : in out uTUI.Code_Unit_Array;
-      Last    : in out Natural_32);
+      Last    : in out Natural_32;
+      Success : in out Boolean);
    --  Encode the difference between the active and target cell styles into
    --  ANSI escape sequences.
 

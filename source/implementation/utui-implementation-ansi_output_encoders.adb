@@ -293,14 +293,14 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
                      --  full style.
 
                      uTUI.Implementation.ANSI_Output_Encoders.Styles.Encode
-                       (Cell.Style, Encoded, Last);
+                       (Cell.Style, Encoded, Last, Success);
 
                   else
                      --  Otherwise, encode the difference from the current
                      --  style.
 
                      uTUI.Implementation.ANSI_Output_Encoders.Styles.Encode
-                       (Style, Cell.Style, Encoded, Last);
+                       (Style, Cell.Style, Encoded, Last, Success);
                   end if;
 
                   Style := Cell.Style;
