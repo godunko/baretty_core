@@ -159,7 +159,6 @@ package body uTUI.Application is
       Deadline : A0B.Time.Monotonic_Time;
       Callback : A0B.Callbacks.Callback;
       Request_Available : Boolean;
-      Request_Success   : Boolean;
       Output_Active    : Boolean := False;
       Rendering_Active : Boolean := False;
       Encoding_Active  : Boolean := False;
@@ -313,18 +312,13 @@ package body uTUI.Application is
 
          if not Output_Active and not Rendering_Active then
             Last := Self.Output_Buffer'First - 1;
-            Request_Success := True;
+            Success := True;
             Requests.Query_Requests
               (Request_Manager,
                Request_Available,
                Self.Output_Buffer.all,
                Last,
-               Request_Success);
-
-            if not Request_Success and then not Request_Available then
-               raise Program_Error with
-                 "terminal request does not fit the output buffer";
-            end if;
+               Success);
 
             if Request_Available then
                Output_Active := True;
