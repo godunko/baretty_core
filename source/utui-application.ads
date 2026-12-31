@@ -11,6 +11,8 @@ with A0B.Time;
 private with A0B.Time.Constants;
 private with A0B.Timer;
 
+private with uTUI.Canvases;
+with uTUI.Cell_Buffers;
 with uTUI.Events;
 with uTUI.Shells;
 
@@ -18,9 +20,14 @@ package uTUI.Application is
 
    type Timer is limited private with Preelaborable_Initialization;
 
+   type Core_Application
+     (Cell_Buffer   : not null access uTUI.Cell_Buffers.Static_Cell_Buffer;
+      Output_Buffer : not null access uTUI.Code_Unit_Array)
+   is limited private;
+
    procedure Initialize;
 
-   procedure Run;
+   procedure Run (Self : in out Core_Application);
 
    procedure Finalize;
 
@@ -234,5 +241,12 @@ private
       end record;
 
    end Requests;
+
+   type Core_Application
+     (Cell_Buffer   : not null access uTUI.Cell_Buffers.Static_Cell_Buffer;
+      Output_Buffer : not null access uTUI.Code_Unit_Array)
+   is limited record
+      Canvas : aliased uTUI.Canvases.Canvas (Cell_Buffer);
+   end record;
 
 end uTUI.Application;

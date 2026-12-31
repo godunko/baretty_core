@@ -10,8 +10,6 @@ with A0B.Awaits;
 with A0B.Callbacks.Generic_Parameterless;
 with A0B.Time.Clock;
 
-with uTUI.Canvases;
-with uTUI.Cell_Buffers;
 with uTUI.Implementation.ANSI_Input_Parsers;
 with uTUI.Implementation.ANSI_Output_Encoders;
 with uTUI.Implementation.Generic_Atomic_Flags_8;
@@ -38,11 +36,7 @@ package body uTUI.Application is
 
    Input_Parser    : uTUI.Implementation.ANSI_Input_Parsers.ANSI_Input_Parser;
    Encoder         : uTUI.Implementation.ANSI_Output_Encoders.Output_Encoder;
-   Frame           : aliased uTUI.Cell_Buffers.Static_Cell_Buffer
-                       (256, 256, 256);
-   Canvas          : aliased uTUI.Canvases.Canvas (Frame'Access);
    Shell           : uTUI.Shells.Shell_Access;
-   Buffer          : aliased uTUI.Code_Unit_Array := [1 .. 256 => <>];
    Planner         : uTUI.Implementation.Render_Planners.Render_Planner;
    Sensor          : uTUI.Events.Sensor_Identifier;
    Wakeup          : aliased Wakeup_Flags.Flags;
@@ -152,7 +146,7 @@ package body uTUI.Application is
    -- Run --
    ---------
 
-   procedure Run is
+   procedure Run (Self : in out Core_Application) is
       use type uTUI.Events.Event_Kind;
 
       Token    : uTUI.Terminal.Input_Token;
@@ -268,8 +262,8 @@ package body uTUI.Application is
                   Rendering_Active := True;
                   uTUI.Implementation.Render_Planners.Initialize
                     (Self     => Planner,
-                     Cells    => Frame,
-                     Canvas   => Canvas,
+                     Cells    => Self.Cell_Buffer.all,
+                     Canvas   => Self.Canvas,
                      Viewport => Viewport,
                      Target   => Bounds);
                end if;
@@ -279,10 +273,10 @@ package body uTUI.Application is
                if not Encoding_Active then
                   if uTUI.Implementation.Render_Planners.Next (Planner, Area)
                   then
-                     Frame.Clear;
-                     Shell.Draw (Canvas);
+                     Self.Cell_Buffer.all.Clear;
+                     Shell.Draw (Self.Canvas);
                      uTUI.Implementation.ANSI_Output_Encoders.Configure
-                       (Encoder, Frame, Area);
+                       (Encoder, Self.Cell_Buffer.all, Area);
                      Encoding_Active := True;
 
                   else
@@ -292,21 +286,23 @@ package body uTUI.Application is
                end if;
 
                if Encoding_Active then
-                  Last    := Buffer'First - 1;
+                  Last    := Self.Output_Buffer'First - 1;
                   Success := True;
                   uTUI.Implementation.ANSI_Output_Encoders.Encode
                     (Self    => Encoder,
-                     Encoded => Buffer,
+                     Encoded => Self.Output_Buffer.all,
                      Last    => Last,
                      Success => Success);
                   Encoding_Active :=
                     not uTUI.Implementation.ANSI_Output_Encoders.Is_Complete
                       (Encoder);
 
-                  if Last >= Buffer'First then
+                  if Last >= Self.Output_Buffer'First then
                      Output_Active := True;
                      uTUI.Terminal.IO.Output
-                       (Buffer, Last, On_Terminal_Output_Callbacks.Create);
+                       (Self.Output_Buffer.all,
+                        Last,
+                        On_Terminal_Output_Callbacks.Create);
                   end if;
                end if;
             end if;
@@ -316,10 +312,13 @@ package body uTUI.Application is
          --  enqueued by a handler are considered before the loop can sleep.
 
          if not Output_Active and not Rendering_Active then
-            Last := Buffer'First - 1;
+            Last := Self.Output_Buffer'First - 1;
             Request_Success := True;
             Requests.Query_Requests
-              (Request_Manager, Request_Available, Buffer, Last,
+              (Request_Manager,
+               Request_Available,
+               Self.Output_Buffer.all,
+               Last,
                Request_Success);
 
             if not Request_Success and then not Request_Available then
@@ -330,7 +329,9 @@ package body uTUI.Application is
             if Request_Available then
                Output_Active := True;
                uTUI.Terminal.IO.Output
-                 (Buffer, Last, On_Terminal_Output_Callbacks.Create);
+                 (Self.Output_Buffer.all,
+                  Last,
+                  On_Terminal_Output_Callbacks.Create);
             end if;
          end if;
 
