@@ -5,8 +5,11 @@
 --
 
 pragma Ada_2022;
+pragma Restrictions (No_Elaboration_Code);
 
-package body uTUI.Styles.ANSI is
+package body uTUI.Implementation.ANSI_Output_Encoders.Styles is
+
+   use uTUI.Styles;
 
    ESCAPE               : constant uTUI.Code_Unit := 16#1B#;  --  ESC
    SEMICOLON            : constant uTUI.Code_Unit := 16#3B#;  --  ';'
@@ -311,4 +314,4 @@ package body uTUI.Styles.ANSI is
       Append (LATIN_SMALL_LETTER_M, Encoded, Last);
    end Encode;
 
-end uTUI.Styles.ANSI;
+end uTUI.Implementation.ANSI_Output_Encoders.Styles;

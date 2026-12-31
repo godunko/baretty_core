@@ -10,8 +10,12 @@
 --  indicates the index of the last element in the buffer in both input and
 --  output.
 
-package uTUI.Styles.ANSI
-  with Pure, No_Elaboration_Code_All
+pragma Restrictions (No_Elaboration_Code);
+
+with uTUI.Styles;
+
+private package uTUI.Implementation.ANSI_Output_Encoders.Styles
+  with Pure
 is
 
    procedure Encode
@@ -29,4 +33,4 @@ is
    --  Encode the difference between the active and target cell styles into
    --  ANSI escape sequences.
 
-end uTUI.Styles.ANSI;
+end uTUI.Implementation.ANSI_Output_Encoders.Styles;

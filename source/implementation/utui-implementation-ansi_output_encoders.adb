@@ -7,7 +7,8 @@
 pragma Ada_2022;
 pragma Restrictions (No_Elaboration_Code);
 
-with uTUI.Styles.ANSI;
+with uTUI.Implementation.ANSI_Output_Encoders.Styles;
+with uTUI.Styles;
 
 package body uTUI.Implementation.ANSI_Output_Encoders is
 
@@ -291,13 +292,14 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
                      --  At the beginning of the encoded output, encode the
                      --  full style.
 
-                     uTUI.Styles.ANSI.Encode (Cell.Style, Encoded, Last);
+                     uTUI.Implementation.ANSI_Output_Encoders.Styles.Encode
+                       (Cell.Style, Encoded, Last);
 
                   else
                      --  Otherwise, encode the difference from the current
                      --  style.
 
-                     uTUI.Styles.ANSI.Encode
+                     uTUI.Implementation.ANSI_Output_Encoders.Styles.Encode
                        (Style, Cell.Style, Encoded, Last);
                   end if;
 
