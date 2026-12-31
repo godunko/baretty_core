@@ -302,6 +302,8 @@ package body Requests is
          when CUP_DSR_6 =>
             pragma Assert (Response.Kind = uTUI.Events.CPR);
 
+            Capabilities.Supports_DSR_6 := True;
+
             Shell.Dispatch_Event
               ((Kind   => uTUI.Events.Screen_Resize,
                 Row    => Response.Row,
@@ -320,6 +322,8 @@ package body Requests is
             null;
 
          when CUP_DSR_6 =>
+            Capabilities.Supports_DSR_6 := False;
+
             Shell.Dispatch_Event
               ((Kind   => uTUI.Events.Screen_Resize,
                 Row    => 24,

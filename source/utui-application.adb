@@ -19,6 +19,10 @@ with uTUI.Terminal.IO;
 
 package body uTUI.Application is
 
+   type Terminal_Capabilities is record
+      Supports_DSR_6 : Boolean := False;
+   end record;
+
    type Activity is
      (Terminal_Input,       --  Input available
       Terminal_Output,      --  Output completed
@@ -47,6 +51,7 @@ package body uTUI.Application is
    Timer_Manager   : aliased Timers.Manager;
    Request_Manager : aliased Requests.Manager (Timer_Manager'Access);
    Request         : aliased Requests.Request_Descriptor;
+   Capabilities    : Terminal_Capabilities;
 
    procedure On_Terminal_Input;
    --  Callback for terminal input events. This callback is called from the
