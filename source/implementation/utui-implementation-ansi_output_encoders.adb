@@ -8,7 +8,6 @@ pragma Ada_2022;
 pragma Restrictions (No_Elaboration_Code);
 
 with uTUI.Implementation.ANSI_Output_Encoders.Styles;
-with uTUI.Styles;
 
 package body uTUI.Implementation.ANSI_Output_Encoders is
 
@@ -41,6 +40,26 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
       Last           := @ + 1;
       Encoded (Last) := Item;
    end Append;
+
+   ---------------
+   -- Configure --
+   ---------------
+
+   procedure Configure
+     (Self  : in out Output_Encoder;
+      Cells : aliased uTUI.Cell_Buffers.Static_Cell_Buffer'Class;
+      Area  : uTUI.Rectangles.Rectangle) is
+   begin
+      Self.Cells     := Cells'Unchecked_Access;
+      Self.Bounds    :=
+        uTUI.Rectangles.Intersection
+          (uTUI.Cell_Buffers.Dirty_Bounds (Cells), Area);
+      Self.Row       := Self.Bounds.Top;
+      Self.Column    := Self.Bounds.Left;
+      Self.Style     := (others => <>);
+      Self.Needs_SGR := True;
+      Self.Needs_CUP := True;
+   end Configure;
 
    ------------
    -- Encode --
@@ -244,39 +263,35 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
    ------------
 
    procedure Encode
-     (Cells   : uTUI.Cell_Buffers.Static_Cell_Buffer'Class;
-      Area    : uTUI.Rectangles.Rectangle;
-      Encoded : out uTUI.Code_Unit_Array;
-      Last    : out Natural_32;
+     (Self    : in out Output_Encoder;
+      Encoded : in out uTUI.Code_Unit_Array;
+      Last    : in out uTUI.Natural_32;
       Success : in out Boolean)
    is
       use type uTUI.Cell_Buffers.Cell_State;
 
-      Bounds    : constant uTUI.Rectangles.Rectangle :=
-        uTUI.Rectangles.Intersection
-          (uTUI.Cell_Buffers.Dirty_Bounds (Cells), Area);
-      Column    : Column_Coordinate;
-      Style     : uTUI.Styles.Cell_Style;
-      Cell      : uTUI.Cell_Buffers.Cell;
-      Needs_CUP : Boolean;
+      Backup : Natural_32;
+      Cell   : uTUI.Cell_Buffers.Cell;
 
    begin
       if not Success then
          return;
-      end if;
 
-      Last := Encoded'First - 1;
+      elsif Is_Complete (Self) then
+         Success := False;
 
-      if uTUI.Rectangles.Is_Empty (Bounds) then
          return;
       end if;
 
-      for Row in Bounds.Top .. Bounds.Bottom - 1 loop
-         Column    := Bounds.Left;
-         Needs_CUP := True;
+      while Self.Row < Self.Bounds.Bottom loop
+         if Self.Column >= Self.Bounds.Right then
+            Self.Row       := @ + 1;
+            Self.Column    := Self.Bounds.Left;
+            Self.Needs_CUP := True;
 
-         while Column < Bounds.Right loop
-            Cell := uTUI.Cell_Buffers.Get (Cells, (Row, Column));
+         else
+            Cell :=
+              uTUI.Cell_Buffers.Get (Self.Cells.all, (Self.Row, Self.Column));
 
             case Cell.Kind is
                when uTUI.Cell_Buffers.Empty | uTUI.Cell_Buffers.Trailing =>
@@ -284,11 +299,13 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
                   --  cell lies outside the output area. Defer CUP and SGR
                   --  until there is a character to output.
 
-                  Needs_CUP := True;
-                  Column    := @ + 1;
+                  Self.Needs_CUP := True;
+                  Self.Column    := @ + 1;
 
                when uTUI.Cell_Buffers.Narrow | uTUI.Cell_Buffers.Leading =>
-                  if Last = Encoded'First - 1 then
+                  Backup := Last;
+
+                  if Self.Needs_SGR then
                      --  At the beginning of the encoded output, encode the
                      --  full style.
 
@@ -300,24 +317,36 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
                      --  style.
 
                      uTUI.Implementation.ANSI_Output_Encoders.Styles.Encode
-                       (Style, Cell.Style, Encoded, Last, Success);
+                       (Self.Style, Cell.Style, Encoded, Last, Success);
                   end if;
 
-                  Style := Cell.Style;
-
-                  if Needs_CUP then
+                  if Self.Needs_CUP then
                      Encode_CUP_Cursor_Position
-                       ((Row, Column), Encoded, Last, Success);
-                     Needs_CUP := False;
+                       ((Self.Row, Self.Column), Encoded, Last, Success);
                   end if;
 
                   Encode (Cell.Code, Encoded, Last, Success);
-                  Column :=
+
+                  if not Success then
+                     --  Retry this entire cell in the next chunk. Neither
+                     --  cursor nor style state may reflect discarded bytes.
+
+                     Last := Backup;
+
+                     return;
+                  end if;
+
+                  Self.Style     := Cell.Style;
+                  Self.Needs_CUP := False;
+                  Self.Needs_SGR := False;
+                  Self.Column :=
                     (if Cell.Kind = uTUI.Cell_Buffers.Leading
                      then @ + 2 else @ + 1);
             end case;
-         end loop;
+         end if;
       end loop;
+
+      Self.Bounds := (others => <>);
    end Encode;
 
 end uTUI.Implementation.ANSI_Output_Encoders;

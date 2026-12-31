@@ -37,6 +37,7 @@ package body uTUI.Application is
      new uTUI.Implementation.Generic_Atomic_Flags_8 (Activity, Activities);
 
    Input_Parser    : uTUI.Implementation.ANSI_Input_Parsers.ANSI_Input_Parser;
+   Encoder         : uTUI.Implementation.ANSI_Output_Encoders.Output_Encoder;
    Frame           : aliased uTUI.Cell_Buffers.Static_Cell_Buffer
                        (256, 256, 256);
    Canvas          : aliased uTUI.Canvases.Canvas (Frame'Access);
@@ -168,6 +169,7 @@ package body uTUI.Application is
       Request_Success   : Boolean;
       Output_Active    : Boolean := False;
       Rendering_Active : Boolean := False;
+      Encoding_Active  : Boolean := False;
 
    begin
       Requests.Enqueue
@@ -273,25 +275,38 @@ package body uTUI.Application is
             end if;
 
             if Rendering_Active then
-               if uTUI.Implementation.Render_Planners.Next (Planner, Area) then
-                  Frame.Clear;
-                  Shell.Draw (Canvas);
+               if not Encoding_Active then
+                  if uTUI.Implementation.Render_Planners.Next (Planner, Area)
+                  then
+                     Frame.Clear;
+                     Shell.Draw (Canvas);
+                     uTUI.Implementation.ANSI_Output_Encoders.Configure
+                       (Encoder, Frame, Area);
+                     Encoding_Active := True;
+
+                  else
+                     Rendering_Active := False;
+                     Active (Redraw_Check) := True;
+                  end if;
+               end if;
+
+               if Encoding_Active then
+                  Last    := Buffer'First - 1;
+                  Success := True;
                   uTUI.Implementation.ANSI_Output_Encoders.Encode
-                    (Cells   => Canvas.Buffer.all,
-                     Area    => Area,
+                    (Self    => Encoder,
                      Encoded => Buffer,
                      Last    => Last,
                      Success => Success);
+                  Encoding_Active :=
+                    not uTUI.Implementation.ANSI_Output_Encoders.Is_Complete
+                      (Encoder);
 
                   if Last >= Buffer'First then
                      Output_Active := True;
                      uTUI.Terminal.IO.Output
                        (Buffer, Last, On_Terminal_Output_Callbacks.Create);
                   end if;
-
-               else
-                  Rendering_Active := False;
-                  Active (Redraw_Check) := True;
                end if;
             end if;
          end if;
@@ -330,6 +345,7 @@ package body uTUI.Application is
          Timers.Update_Wakeup (Timer_Manager, Active (Timer_Check));
 
          if Active = No_Activities then
+            Success := True;
             A0B.Awaits.Suspend_Until_Callback (Await, Success);
          end if;
       end loop;
