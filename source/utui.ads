@@ -123,7 +123,7 @@ is
       Right : Column_Displacement) return Column_Displacement is abstract;
    overriding function "-"
      (Left  : Column_Displacement;
-      Right : Column_Displacement) return Column_Displacement is abstract;
+      Right : Column_Displacement) return Column_Displacement;
    overriding function "*"
      (Left  : Column_Displacement;
       Right : Column_Displacement) return Column_Displacement is abstract;
@@ -238,6 +238,11 @@ private
      (Left  : Column_Coordinate;
       Right : Column_Displacement) return Column_Coordinate
    is (Column_Coordinate (Integer_32 (Left) - Integer_32 (Right)));
+
+   overriding function "-"
+     (Left  : Column_Displacement;
+      Right : Column_Displacement) return Column_Displacement
+   is (Column_Displacement (Integer_32 (Left) - Integer_32 (Right)));
 
    function "-"
      (Left  : Row_Coordinate;

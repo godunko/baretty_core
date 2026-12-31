@@ -14,6 +14,21 @@ is
 
    SPACE : constant uTUI.Code_Point := 16#20#;
 
+   subtype Cell_Code_Point is uTUI.Code_Point'Base range 0 .. 16#1FFFFF#;
+   --  Extended range of Unicode code points supported by the cell buffer.
+   --  Codes out of valid Unicode code point range are used for internal
+   --  purposes.
+   --
+   --  Range 16#11_0000# .. 16#11_FFFF# is reserved for key codes of events.
+   --
+   --  Code 16#1F_FFFF# is reserved to represent an invalid or special cell
+   --  code.
+
+   subtype Box_Drawing_Edge_Set is
+     Cell_Code_Point range 16#12_0000# .. 16#12_00FF#;
+   --  Range of Unicode code points used to represent set of edges for box
+   --  drawing.
+
    type Cell_State is (Empty, Narrow, Leading, Trailing) with Size => 2;
    --  @enum Empty No content to output
    --  @enum Narrow Code occupies one column
@@ -22,7 +37,7 @@ is
 
    type Cell is record
       Style          : uTUI.Styles.Cell_Style;
-      Code           : uTUI.Code_Point      := SPACE;
+      Code           : Cell_Code_Point      := SPACE;
       Kind           : Cell_State           := Empty;
       Reserved_47_47 : A0B.Types.Reserved_1 := A0B.Types.Zero;
    end record with Size => 48;

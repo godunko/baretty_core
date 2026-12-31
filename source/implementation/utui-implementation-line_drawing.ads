@@ -6,6 +6,7 @@
 
 pragma Restrictions (No_Elaboration_Code);
 
+with uTUI.Cell_Buffers;
 with uTUI.Canvases;
 
 package uTUI.Implementation.Line_Drawing
@@ -29,5 +30,11 @@ is
    function Edge_Set_Of (Character : Code_Point) return Edge_Set;
 
    function Character_Of (Edges : Edge_Set) return Code_Point;
+
+   function To_Edge_Set
+     (Character : uTUI.Cell_Buffers.Cell_Code_Point) return Edge_Set;
+
+   function To_Cell_Code_Point
+     (Edges : Edge_Set) return uTUI.Cell_Buffers.Cell_Code_Point;
 
 end uTUI.Implementation.Line_Drawing;

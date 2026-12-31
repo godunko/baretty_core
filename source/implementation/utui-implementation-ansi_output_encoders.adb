@@ -8,6 +8,7 @@ pragma Ada_2022;
 pragma Restrictions (No_Elaboration_Code);
 
 with uTUI.Implementation.ANSI_Output_Encoders.Styles;
+with uTUI.Implementation.Line_Drawing;
 
 package body uTUI.Implementation.ANSI_Output_Encoders is
 
@@ -325,7 +326,20 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
                        ((Self.Row, Self.Column), Encoded, Last, Success);
                   end if;
 
-                  Encode (Cell.Code, Encoded, Last, Success);
+                  if Cell.Code in uTUI.Cell_Buffers.Box_Drawing_Edge_Set then
+                     --  Handle box drawing edges specially if needed.
+
+                     Encode
+                       (uTUI.Implementation.Line_Drawing.Character_Of
+                          (uTUI.Implementation.Line_Drawing.To_Edge_Set
+                             (Cell.Code)),
+                        Encoded,
+                        Last,
+                        Success);
+
+                  else
+                     Encode (Cell.Code, Encoded, Last, Success);
+                  end if;
 
                   if not Success then
                      --  Retry this entire cell in the next chunk. Neither

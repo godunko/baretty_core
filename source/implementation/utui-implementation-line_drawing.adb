@@ -7,6 +7,8 @@
 pragma Ada_2022;
 pragma Restrictions (No_Elaboration_Code);
 
+with Ada.Unchecked_Conversion;
+
 package body uTUI.Implementation.Line_Drawing
   with SPARK_Mode
 is
@@ -265,5 +267,45 @@ is
          return (others => None);
       end if;
    end Edge_Set_Of;
+
+   ------------------------
+   -- To_Cell_Code_Point --
+   ------------------------
+
+   function To_Cell_Code_Point
+     (Edges : Edge_Set) return uTUI.Cell_Buffers.Cell_Code_Point
+   is
+      function To_Unsigned_8 is
+        new Ada.Unchecked_Conversion (Edge_Set, A0B.Types.Unsigned_8);
+
+   begin
+      return
+        uTUI.Cell_Buffers.Cell_Code_Point
+          (Integer_32 (uTUI.Cell_Buffers.Box_Drawing_Edge_Set'First)
+            + Integer_32 (To_Unsigned_8 (Edges)));
+   end To_Cell_Code_Point;
+
+   -----------------
+   -- To_Edge_Set --
+   -----------------
+
+   function To_Edge_Set
+     (Character : uTUI.Cell_Buffers.Cell_Code_Point) return Edge_Set
+   is
+      function To_Edge_Set is
+        new Ada.Unchecked_Conversion (A0B.Types.Unsigned_8, Edge_Set);
+
+   begin
+      if Character in uTUI.Cell_Buffers.Box_Drawing_Edge_Set then
+         return
+           To_Edge_Set
+             (A0B.Types.Unsigned_8
+                (Integer_32 (Character)
+                 - Integer_32 (uTUI.Cell_Buffers.Box_Drawing_Edge_Set'First)));
+
+      else
+         return Edge_Set_Of (Character);
+      end if;
+   end To_Edge_Set;
 
 end uTUI.Implementation.Line_Drawing;
