@@ -29,7 +29,7 @@ package body uTUI.Canvases is
      (Self      : in out Canvas;
       Position  : uTUI.Points.Point;
       Style     : uTUI.Styles.Style;
-      Character : uTUI.Code_Point)
+      Character : uTUI.Cell_Buffers.Cell_Code_Point)
    with Pre => uTUI.Rectangles.Contains (Self.Write_Area, Position);
    --  Draw a narrow character inside the write area.
 
@@ -146,6 +146,52 @@ package body uTUI.Canvases is
         uTUI.Rectangles.Intersection (Self.Write_Area, Self.Clip_Area);
    end Configure;
 
+   --------------
+   -- Draw_Box --
+   --------------
+
+   procedure Draw_Box
+     (Self   : in out Canvas'Class;
+      Box    : uTUI.Rectangles.Rectangle;
+      Weight : Line_Weight;
+      Style  : uTUI.Styles.Style)
+   is
+      Width  : constant uTUI.Column_Displacement := Box.Right - Box.Left;
+      Height : constant uTUI.Row_Displacement := Box.Bottom - Box.Top;
+
+   begin
+      if uTUI.Rectangles.Is_Empty (Box)
+        or uTUI.Rectangles.Is_Empty (Self.Effective_Area)
+      then
+         return;
+      end if;
+
+      if Width = 1 and Height = 1 then
+         return;
+
+      elsif Height = 1 then
+         Draw_Horizontal_Line
+           (Self, (Box.Top, Box.Left), Width, Weight, Style);
+
+         return;
+
+      elsif Width = 1 then
+         Draw_Vertical_Line
+           (Self, (Box.Top, Box.Left), Height, Weight, Style);
+
+         return;
+      end if;
+
+      Draw_Horizontal_Line
+        (Self, (Box.Top, Box.Left), Width, Weight, Style);
+      Draw_Horizontal_Line
+        (Self, (Box.Bottom - 1, Box.Left), Width, Weight, Style);
+      Draw_Vertical_Line
+        (Self, (Box.Top, Box.Left), Height, Weight, Style);
+      Draw_Vertical_Line
+        (Self, (Box.Top, Box.Right - 1), Height, Weight, Style);
+   end Draw_Box;
+
    --------------------------
    -- Draw_Horizontal_Line --
    --------------------------
@@ -175,7 +221,7 @@ package body uTUI.Canvases is
            uTUI.Cell_Buffers.Get (Self.Buffer.all, (Row, Column));
 
       begin
-         return uTUI.Implementation.Line_Drawing.Edge_Set_Of (Cell.Code);
+         return uTUI.Implementation.Line_Drawing.To_Edge_Set (Cell.Code);
       end Get_Edges;
 
       Screen_Row   : constant uTUI.Row_Coordinate :=
@@ -221,7 +267,7 @@ package body uTUI.Canvases is
            (Canvas (Self),
             (Screen_Row, First),
             Style,
-            uTUI.Implementation.Line_Drawing.Character_Of (Edges));
+            uTUI.Implementation.Line_Drawing.To_Cell_Code_Point (Edges));
 
          First := @ + 1;
       end if;
@@ -237,7 +283,7 @@ package body uTUI.Canvases is
            (Canvas (Self),
             (Screen_Row, Last),
             Style,
-            uTUI.Implementation.Line_Drawing.Character_Of (Edges));
+            uTUI.Implementation.Line_Drawing.To_Cell_Code_Point (Edges));
 
          Last := Last - 1;
       end if;
@@ -256,7 +302,7 @@ package body uTUI.Canvases is
            (Canvas (Self),
             (Screen_Row, Column),
             Style,
-            uTUI.Implementation.Line_Drawing.Character_Of (Edges));
+            uTUI.Implementation.Line_Drawing.To_Cell_Code_Point (Edges));
       end loop;
    end Draw_Horizontal_Line;
 
@@ -313,7 +359,7 @@ package body uTUI.Canvases is
      (Self      : in out Canvas;
       Position  : uTUI.Points.Point;
       Style     : uTUI.Styles.Style;
-      Character : uTUI.Code_Point)
+      Character : uTUI.Cell_Buffers.Cell_Code_Point)
    is
       Cell   : uTUI.Cell_Buffers.Cell :=
         uTUI.Cell_Buffers.Get (Self.Buffer.all, Position);
@@ -450,7 +496,7 @@ package body uTUI.Canvases is
            uTUI.Cell_Buffers.Get (Self.Buffer.all, (Row, Column));
 
       begin
-         return uTUI.Implementation.Line_Drawing.Edge_Set_Of (Cell.Code);
+         return uTUI.Implementation.Line_Drawing.To_Edge_Set (Cell.Code);
       end Get_Edges;
 
       Screen_Column : constant uTUI.Column_Coordinate :=
@@ -493,7 +539,7 @@ package body uTUI.Canvases is
 
          Draw_Narrow
            (Canvas (Self), (First, Screen_Column), Style,
-            uTUI.Implementation.Line_Drawing.Character_Of (Edges));
+            uTUI.Implementation.Line_Drawing.To_Cell_Code_Point (Edges));
 
          First := @ + 1;
       end if;
@@ -507,7 +553,7 @@ package body uTUI.Canvases is
 
          Draw_Narrow
            (Canvas (Self), (Last, Screen_Column), Style,
-            uTUI.Implementation.Line_Drawing.Character_Of (Edges));
+            uTUI.Implementation.Line_Drawing.To_Cell_Code_Point (Edges));
 
          Last := @ - 1;
       end if;
@@ -524,7 +570,7 @@ package body uTUI.Canvases is
 
          Draw_Narrow
            (Canvas (Self), (Row, Screen_Column), Style,
-            uTUI.Implementation.Line_Drawing.Character_Of (Edges));
+            uTUI.Implementation.Line_Drawing.To_Cell_Code_Point (Edges));
       end loop;
    end Draw_Vertical_Line;
 

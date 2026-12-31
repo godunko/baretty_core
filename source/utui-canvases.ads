@@ -106,6 +106,15 @@ is
    --  Zero length draws nothing. A length of 1 or -1 draws only the bottom
    --  or top half-edge, respectively.
 
+   procedure Draw_Box
+     (Self   : in out Canvas'Class;
+      Box    : uTUI.Rectangles.Rectangle;
+      Weight : Line_Weight;
+      Style  : uTUI.Styles.Style);
+   --  Draw a rectangular box with the specified bounds, using the given
+   --  weight and style. Empty boxes and a single-cell box draw nothing.
+   --  A one-row or one-column box becomes a single line.
+
 private
 
    type Canvas_State is limited record
