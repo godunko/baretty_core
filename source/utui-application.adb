@@ -42,7 +42,7 @@ package body uTUI.Application is
                        (256, 256, 256);
    Canvas          : aliased uTUI.Canvases.Canvas (Frame'Access);
    Shell           : uTUI.Shells.Shell_Access;
-   Buffer          : aliased uTUI.Code_Unit_Array := [1 .. 4_096 => <>];
+   Buffer          : aliased uTUI.Code_Unit_Array := [1 .. 256 => <>];
    Planner         : uTUI.Implementation.Render_Planners.Render_Planner
                        (Frame'Access, Canvas'Access);
    Sensor          : uTUI.Events.Sensor_Identifier;
