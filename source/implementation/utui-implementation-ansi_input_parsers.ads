@@ -1,5 +1,5 @@
 --
---  Copyright (C) 2026, Vadim Godunko <vgodunko@gmail.com>
+--  Copyright (C) 2026-2027, Vadim Godunko <vgodunko@gmail.com>
 --
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --
@@ -45,7 +45,10 @@ is
 
 private
 
-   Maximum_CSI_Parameters      : constant := 2;
+   Maximum_CSI_Parameters      : constant := 5;
+   --  Maximum number of accepted CSI parameters, longer sequences are ignored.
+   --  Right now, longest known CSI sequences have 5 parameters, it is DA1
+   --  response of Ubuntu terminal.
    Maximum_CSI_Parameter_Value : constant := 9_999_999;
 
    type State_Kind is
@@ -74,6 +77,10 @@ private
 
    type CSI_Parameter_Array is array (Positive range <>) of CSI_Parameter;
 
+   type CSI_Parameter_Prefix is record
+      Question_Mark : Boolean := False;
+   end record;
+
    type State_Record (Kind : State_Kind := Initial) is record
       case Kind is
          when Initial =>
@@ -85,6 +92,7 @@ private
          when CSI =>
             State          : CSI_State_Kind := Initial;
             --  Current state within the CSI sequence
+            Prefix         : CSI_Parameter_Prefix;
             Parameters     : CSI_Parameter_Array
                                (1 .. Maximum_CSI_Parameters) :=
               [others => (Default => True)];

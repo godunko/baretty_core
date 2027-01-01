@@ -1,5 +1,5 @@
 --
---  Copyright (C) 2026, Vadim Godunko <vgodunko@gmail.com>
+--  Copyright (C) 2026-2027, Vadim Godunko <vgodunko@gmail.com>
 --
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --
@@ -54,6 +54,8 @@ package body uTUI.Implementation.ANSI_Input_Parsers is
    ----------------
 
    procedure Decode_CSI (Self : in out ANSI_Input_Parser) is
+      use type A0B.Types.Unsigned_24;
+
       Repeat_Count : Natural := 1;
       Modifiers    : uTUI.Events.Modifier_Set := [others => <>];
       Row          : uTUI.Row_Extent;
@@ -322,6 +324,23 @@ package body uTUI.Implementation.ANSI_Input_Parsers is
                   Key       => uTUI.Events.Key_Tab);
             end if;
 
+         when 16#63# =>  --  LATIN SMALL LETTER C
+            if Self.State.Prefix.Question_Mark then
+               --  DA1 (Device Attributes 1) response
+
+               if Self.State.Last_Parameter >= Self.State.Parameters'First
+                 and then not Self.State.Parameters (1).Default
+                 and then Self.State.Parameters (1).Value /= 0
+               then
+                  --  At least one parameter is required, first parameter must
+                  --  non-zero (zero is default)
+
+                  Self.Event :=
+                    (Kind     => uTUI.Events.Response,
+                     Response => (Kind => uTUI.Events.DA));
+               end if;
+            end if;
+
          when others =>
             raise Program_Error;
       end case;
@@ -487,8 +506,12 @@ package body uTUI.Implementation.ANSI_Input_Parsers is
                Process_CSI_Parameter_Digit (Self, Token.Code);
                Self.State.State := Parameters;
 
-            when 16#3A# .. 16#3F# =>
+            when 16#3A# .. 16#3E# =>
                raise Program_Error;
+
+            when 16#3F# =>            --  '?' prefix in CSI sequences
+               Self.State.Prefix.Question_Mark := True;
+               Self.State.State := Parameters;
 
             when 16#40# .. 16#7E# =>  --  Final byte in CSI sequences
                Process_CSI_Final (Self, Token.Code);

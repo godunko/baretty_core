@@ -1,5 +1,5 @@
 --
---  Copyright (C) 2026, Vadim Godunko <vgodunko@gmail.com>
+--  Copyright (C) 2026-2027, Vadim Godunko <vgodunko@gmail.com>
 --
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --
@@ -36,11 +36,14 @@ is
    type Modifier_Set is array (Modifier_Kind) of Boolean
      with Component_Size => 1, Size => 4, Default_Component_Value => False;
 
-   type Response_Kind is (None, CPR);
+   type Response_Kind is (None, DA, CPR);
 
    type Response_Data (Kind : Response_Kind := None) is record
       case Kind is
          when None =>
+            null;
+
+         when DA =>
             null;
 
          when CPR =>
