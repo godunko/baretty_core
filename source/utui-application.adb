@@ -28,6 +28,7 @@ package body uTUI.Application is
       Terminal_Output,      --  Output completed
       Timer_Check,          --  Timer requires attention
       Sensor_Notification,  --  Server notification requested
+      Output_Check,         --  Output source can progress
       Redraw_Check);        --  Redraw requested
 
    type Activities is
@@ -50,6 +51,9 @@ package body uTUI.Application is
      A0B.Awaits.Create_Callback (Await);
    Timer_Manager   : aliased Timers.Manager;
    Request_Manager : aliased Requests.Manager (Timer_Manager'Access);
+   Known_Output_Sources : constant
+     array (Positive range <>) of Output_Sources.Output_Source_Access :=
+       [];
    Request         : array (1 .. 2) of aliased Requests.Request_Descriptor;
    Capabilities    : Terminal_Capabilities;
 
@@ -147,6 +151,12 @@ package body uTUI.Application is
       A0B.Callbacks.Emit (Wakeup_Callback);
    end On_Timer;
 
+   ------------------
+   -- Output_Sinks --
+   ------------------
+
+   package body Output_Sinks is separate;
+
    ---------
    -- Run --
    ---------
@@ -164,6 +174,7 @@ package body uTUI.Application is
       Deadline : A0B.Time.Monotonic_Time;
       Callback : A0B.Callbacks.Callback;
       Request_Available : Boolean;
+      Source_Active    : Boolean := False;
       Output_Active    : Boolean := False;
       Rendering_Active : Boolean := False;
       Encoding_Active  : Boolean := False;
@@ -189,13 +200,21 @@ package body uTUI.Application is
 
          Active := @ or Wakeup_Flags.Take (Wakeup);
 
-         --  Output has been completed, so request next output if needed
+         --  Continue the selected source before choosing another owner.
 
-         if Active (Terminal_Output) then
-            Active (Terminal_Output) := False;
+         Active (Output_Check) := False;
+
+         if Source_Active then
+            Source_Active := Output_Sinks.Query_Output
+              (Self.Output_Manager,
+               Active (Terminal_Output));
+
+         elsif Active (Terminal_Output) then
             Output_Active := False;
             Requests.Output_Completed (Request_Manager);
          end if;
+
+         Active (Terminal_Output) := False;
 
          --  Handle terminal input
 
@@ -245,9 +264,27 @@ package body uTUI.Application is
             Active (Sensor_Notification) := False;
          end if;
 
+         --  Select a source after handlers, before starting a new redraw.
+         --  An existing rendering pass retains its cursor and style state.
+
+         if not Source_Active
+           and not Output_Active
+           and not Rendering_Active
+         then
+            for Source of Known_Output_Sources loop
+               if Output_Sources.Query_Output (Source.all) then
+                  Output_Sinks.Service (Self.Output_Manager, Source);
+                  Source_Active := True;
+                  Active (Output_Check) := True;
+
+                  exit;
+               end if;
+            end loop;
+         end if;
+
          --  Continue a redraw only when the output buffer is available.
 
-         if not Output_Active then
+         if not Source_Active and not Output_Active then
             if not Rendering_Active then
                Shell.Query_Draw
                  (Viewport => Viewport,
@@ -322,7 +359,10 @@ package body uTUI.Application is
          --  Query requests after all event and drawing handlers, so requests
          --  enqueued by a handler are considered before the loop can sleep.
 
-         if not Output_Active and not Rendering_Active then
+         if not Source_Active
+           and not Output_Active
+           and not Rendering_Active
+         then
             Last := Self.Output_Buffer'First - 1;
             Success := True;
             Requests.Query_Requests
@@ -343,7 +383,7 @@ package body uTUI.Application is
 
          --  Keep only work that can progress without another callback.
 
-         if Output_Active then
+         if Source_Active or Output_Active then
             Active (Redraw_Check) := False;
 
          elsif Rendering_Active then

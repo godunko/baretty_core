@@ -52,6 +52,81 @@ package uTUI.Application is
 
 private
 
+   --------------------
+   -- Output_Sources --
+   --------------------
+
+   package Output_Sources is
+
+      --  Interface of the output source, monitored by the application event
+      --  loop.
+
+      type Output_Source is abstract tagged limited null record;
+
+      type Output_Source_Access is access all Output_Source'Class
+      with Storage_Size => 0;
+
+      not overriding function Query_Output
+        (Self : in out Output_Source) return Boolean is abstract;
+      --  Return `True` if the output source has data ready to be processed.
+      --  It should prepare `Self` for output encoding.
+
+      not overriding procedure Encode
+        (Self      : in out Output_Source;
+         Encoded   : in out uTUI.Code_Unit_Array;
+         Last      : in out uTUI.Natural_32;
+         Completed : out Boolean) is abstract
+      with
+        Pre'Class  => Encoded'Length > 0,
+        Post'Class => Last in Encoded'Range or Completed;
+      --  Encode the output from the source. `Completed` is set to `True` if
+      --  the encoding is finished.
+
+      not overriding procedure Output_Completed
+        (Self : in out Output_Source) is null;
+      --  Notify the source once all data for the current output operation
+      --  has been transmitted.
+
+   end Output_Sources;
+
+   ------------------
+   -- Output_Sinks --
+   ------------------
+
+   package Output_Sinks is
+
+      type Output_Manager (Buffer : not null access uTUI.Code_Unit_Array) is
+        limited private with Preelaborable_Initialization;
+
+      function Query_Output
+        (Self     : in out Output_Manager;
+         Finished : Boolean) return Boolean;
+      --  Return `True` if the output manager is serving an active output
+      --  source.
+      --
+      --  @param Finished Indicates whether the output data transfer has been
+      --  finished.
+
+      procedure Service
+        (Self   : in out Output_Manager;
+         Source : not null Output_Sources.Output_Source_Access);
+      --  Start to service the active output source.
+
+   private
+
+      type Output_Manager (Buffer : not null access uTUI.Code_Unit_Array) is
+      limited record
+         Source : Output_Sources.Output_Source_Access;
+         Active : Boolean := False;
+         Last   : Boolean := False;
+      end record;
+
+   end Output_Sinks;
+
+   ------------
+   -- Timers --
+   ------------
+
    package Timers is
 
       type Timer is limited private with Preelaborable_Initialization;
@@ -246,7 +321,8 @@ private
      (Cell_Buffer   : not null access uTUI.Cell_Buffers.Static_Cell_Buffer;
       Output_Buffer : not null access uTUI.Code_Unit_Array)
    is limited record
-      Canvas : aliased uTUI.Canvases.Canvas (Cell_Buffer);
+      Canvas         : aliased uTUI.Canvases.Canvas (Cell_Buffer);
+      Output_Manager : Output_Sinks.Output_Manager (Output_Buffer);
    end record;
 
 end uTUI.Application;
