@@ -1,5 +1,5 @@
 --
---  Copyright (C) 2026, Vadim Godunko <vgodunko@gmail.com>
+--  Copyright (C) 2026-2027, Vadim Godunko <vgodunko@gmail.com>
 --
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --
@@ -44,14 +44,20 @@ is
       Encoded  : in out uTUI.Code_Unit_Array;
       Last     : in out uTUI.Natural_32;
       Success  : in out Boolean);
-   --  Encode CUP (Cursor Position)
+   --  Encode CUP (Cursor Position) [8.3.21]
+
+   procedure Encode_DA_Device_Attributes
+     (Encoded  : in out uTUI.Code_Unit_Array;
+      Last     : in out uTUI.Natural_32;
+      Success  : in out Boolean);
+   --  Encode DA (Device Attributes) [8.3.24]
 
    procedure Encode_DSR_Device_Status_Report
      (Code    : uTUI.Natural_32;
       Encoded : in out uTUI.Code_Unit_Array;
       Last    : in out uTUI.Natural_32;
       Success : in out Boolean);
-   --  Encode DSR (Device Status Report)
+   --  Encode DSR (Device Status Report) [8.3.35]
 
 private
 
@@ -70,6 +76,7 @@ private
    LEFT_SQUARE_BRACKET_0511    : constant uTUI.Code_Unit := 16#5B#;  --  '['
    LATIN_CAPITAL_LETTER_H_0408 : constant uTUI.Code_Unit := 16#48#;  --  'H'
    --  LATIN_SMALL_LETTER_M : constant uTUI.Code_Unit := 16#6D#;  --  'm'
+   LATIN_SMALL_LETTER_C_0603   : constant uTUI.Code_Unit := 16#63#;  --  'c'
    LATIN_SMALL_LETTER_N_0614   : constant uTUI.Code_Unit := 16#6E#;  --  'n'
 
    procedure Append

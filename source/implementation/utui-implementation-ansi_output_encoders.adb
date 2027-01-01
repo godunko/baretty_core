@@ -1,5 +1,5 @@
 --
---  Copyright (C) 2026, Vadim Godunko <vgodunko@gmail.com>
+--  Copyright (C) 2026-2027, Vadim Godunko <vgodunko@gmail.com>
 --
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --
@@ -233,6 +233,29 @@ package body uTUI.Implementation.ANSI_Output_Encoders is
       end if;
    end Encode_CUP_Cursor_Position;
 
+   ---------------------------------
+   -- Encode_DA_Device_Attributes --
+   ---------------------------------
+
+   procedure Encode_DA_Device_Attributes
+     (Encoded  : in out uTUI.Code_Unit_Array;
+      Last     : in out uTUI.Natural_32;
+      Success  : in out Boolean)
+   is
+      Backup : constant Natural_32 := Last;
+
+   begin
+      if not Success then
+         return;
+      end if;
+
+      Encode_CSI_Control_Sequence_Introducer (Encoded, Last, Success);
+      Append (LATIN_SMALL_LETTER_C_0603, Encoded, Last, Success);
+
+      if not Success then
+         Last := Backup;
+      end if;
+   end Encode_DA_Device_Attributes;
    -------------------------------------
    -- Encode_DSR_Device_Status_Report --
    -------------------------------------

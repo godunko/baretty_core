@@ -1,5 +1,5 @@
 --
---  Copyright (C) 2026, Vadim Godunko <vgodunko@gmail.com>
+--  Copyright (C) 2026-2027, Vadim Godunko <vgodunko@gmail.com>
 --
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --
@@ -158,7 +158,7 @@ private
       --  When request timeout, or response is received, all previous requests
       --  are processed as timeouted.
 
-      type Request_Kind is (None, CUP_DSR_6);
+      type Request_Kind is (None, DA, CUP_DSR_6);
 
       type Request_Descriptor is limited private
       with Preelaborable_Initialization;

@@ -1,5 +1,5 @@
 --
---  Copyright (C) 2026, Vadim Godunko <vgodunko@gmail.com>
+--  Copyright (C) 2026-2027, Vadim Godunko <vgodunko@gmail.com>
 --
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --
@@ -50,7 +50,7 @@ package body uTUI.Application is
      A0B.Awaits.Create_Callback (Await);
    Timer_Manager   : aliased Timers.Manager;
    Request_Manager : aliased Requests.Manager (Timer_Manager'Access);
-   Request         : aliased Requests.Request_Descriptor;
+   Request         : array (1 .. 2) of aliased Requests.Request_Descriptor;
    Capabilities    : Terminal_Capabilities;
 
    procedure On_Terminal_Input;
@@ -171,7 +171,14 @@ package body uTUI.Application is
    begin
       Requests.Enqueue
         (Request_Manager,
-         Request,
+         Request (1),
+         Requests.DA,
+         A0B.Time.Milliseconds (200));
+      --  Request identifying DA from the terminal.
+
+      Requests.Enqueue
+        (Request_Manager,
+         Request (2),
          Requests.CUP_DSR_6,
          A0B.Time.Milliseconds (200));
       --  Enqueue initial request for screen size using CUP_DSR_6 with a 200

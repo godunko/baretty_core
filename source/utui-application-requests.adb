@@ -1,5 +1,5 @@
 --
---  Copyright (C) 2026, Vadim Godunko <vgodunko@gmail.com>
+--  Copyright (C) 2026-2027, Vadim Godunko <vgodunko@gmail.com>
 --
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --
@@ -88,6 +88,10 @@ package body Requests is
          when None =>
             null;
 
+         when DA =>
+            uTUI.Implementation.ANSI_Output_Encoders
+              .Encode_DA_Device_Attributes (Encoded, Last, Success);
+
          when CUP_DSR_6 =>
             uTUI.Implementation.ANSI_Output_Encoders.Encode_CUP_Cursor_Position
               ((9_998, 9_998), Encoded, Last, Success);
@@ -167,6 +171,9 @@ package body Requests is
       case Descriptor.Request is
          when None =>
             return False;
+
+         when DA =>
+            return Response.Kind = uTUI.Events.DA;
 
          when CUP_DSR_6 =>
             return Response.Kind = uTUI.Events.CPR;
@@ -299,6 +306,15 @@ package body Requests is
          when None =>
             null;
 
+         when DA =>
+            --  DA request is used as sentinel for terminal capabilities
+            --  detection sequences.
+            --
+            --  No specific processing is required for DA responses at this
+            --  point.
+
+            null;
+
          when CUP_DSR_6 =>
             pragma Assert (Response.Kind = uTUI.Events.CPR);
 
@@ -319,6 +335,15 @@ package body Requests is
    begin
       case Descriptor.Request is
          when None =>
+            null;
+
+         when DA =>
+            --  DA request is used as sentinel for terminal capabilities
+            --  detection sequences.
+            --
+            --  No specific processing is required for DA timeouts at this
+            --  point.
+
             null;
 
          when CUP_DSR_6 =>
