@@ -251,30 +251,6 @@ package body Requests is
       Update_Timeout (Self);
    end On_Timeout;
 
-   ----------------------
-   -- Output_Completed --
-   ----------------------
-
-   overriding procedure Output_Completed (Self : in out Manager) is
-      Now     : constant A0B.Time.Monotonic_Time := A0B.Time.Clock;
-      Current : Request_Access := Self.Wait_Transmission;
-
-   begin
-      while Current /= null and then Current.State = Wait_Transmission loop
-         Current.Deadline :=
-           (if Current.Timeout /= 0.0
-            then Now + Current.Timeout
-            else A0B.Time.Constants.Monotonic_Time_Last);
-         Current.State    := Wait_Response;
-
-         Current := Current.Next;
-      end loop;
-
-      Self.Wait_Transmission := Current;
-
-      Update_Timeout (Self);
-   end Output_Completed;
-
    -------------------
    -- Process_Event --
    -------------------
@@ -399,6 +375,30 @@ package body Requests is
    begin
       return Self.Wait_Encoding /= null;
    end Query_Output;
+
+   ------------------------
+   -- Transfer_Completed --
+   ------------------------
+
+   overriding procedure Transfer_Completed (Self : in out Manager) is
+      Now     : constant A0B.Time.Monotonic_Time := A0B.Time.Clock;
+      Current : Request_Access := Self.Wait_Transmission;
+
+   begin
+      while Current /= null and then Current.State = Wait_Transmission loop
+         Current.Deadline :=
+           (if Current.Timeout /= 0.0
+            then Now + Current.Timeout
+            else A0B.Time.Constants.Monotonic_Time_Last);
+         Current.State    := Wait_Response;
+
+         Current := Current.Next;
+      end loop;
+
+      Self.Wait_Transmission := Current;
+
+      Update_Timeout (Self);
+   end Transfer_Completed;
 
    --------------------
    -- Update_Timeout --

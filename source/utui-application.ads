@@ -236,8 +236,8 @@ private
       --  pending requests and their timeouts.
       --
       --  Several requests can be queued and managed simultaneously. Timeout
-      --  of the individual requests is started when the whole output operation
-      --  is completed.
+      --  of each request is started when the buffer containing that request
+      --  has been transmitted.
       --  When request timeout, or response is received, all previous requests
       --  are processed as timeouted.
 
@@ -320,8 +320,8 @@ private
          Last      : in out uTUI.Natural_32;
          Completed : out Boolean);
 
-      overriding procedure Output_Completed (Self : in out Manager);
-      --  Start timeouts for requests transmitted during the output operation
+      overriding procedure Transfer_Completed (Self : in out Manager);
+      --  Start timeouts for requests in the just-transmitted buffer
       --  and still waiting for a response.
 
    end Requests;
