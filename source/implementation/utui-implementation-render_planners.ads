@@ -1,5 +1,5 @@
 --
---  Copyright (C) 2026, Vadim Godunko <vgodunko@gmail.com>
+--  Copyright (C) 2026-2027, Vadim Godunko <vgodunko@gmail.com>
 --
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --
@@ -15,7 +15,7 @@ package uTUI.Implementation.Render_Planners
   with Pure
 is
 
-   type Render_Planner is private;
+   type Render_Planner is private with Preelaborable_Initialization;
 
    procedure Initialize
      (Self     : in out Render_Planner;
