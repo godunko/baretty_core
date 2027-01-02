@@ -231,7 +231,8 @@ private
       --  pending requests and their timeouts.
       --
       --  Several requests can be queued and managed simultaneously. Timeout
-      --  of the individual requests is started when their output is completed.
+      --  of the individual requests is started when the whole output operation
+      --  is completed.
       --  When request timeout, or response is received, all previous requests
       --  are processed as timeouted.
 
@@ -241,7 +242,8 @@ private
       with Preelaborable_Initialization;
 
       type Manager (Timer_Queue : not null access Timers.Manager) is
-        limited private with Preelaborable_Initialization;
+        limited new Output_Sources.Output_Source with private
+      with Preelaborable_Initialization;
 
       function Is_Active (Item : Request_Descriptor) return Boolean;
       --  `True` when descriptor is used to manage request.
@@ -256,18 +258,6 @@ private
           not Is_Active (Descriptor) and Timeout >= 0.0 and Request /= None;
       --  Enqueue a new request with the specified timeout using specified
       --  descriptor.
-
-      procedure Query_Requests
-        (Self      : in out Manager;
-         Available : out Boolean;
-         Encoded   : in out uTUI.Code_Unit_Array;
-         Last      : in out uTUI.Natural_32;
-         Success   : in out Boolean);
-      --  Encode as many requests as fit. `Available` is `True` when at least
-      --  one request was encoded.
-
-      procedure Output_Completed (Self : aliased in out Manager);
-      --  Start timeouts for the requests in the just-transmitted batch.
 
       function Process_Event
         (Self  : aliased in out Manager;
@@ -298,8 +288,8 @@ private
          --  Deadline, meaningful only in `Wait_Response` state.
       end record;
 
-      type Manager
-        (Timer_Queue : not null access Timers.Manager) is limited
+      type Manager (Timer_Queue : not null access Timers.Manager) is limited
+        new Output_Sources.Output_Source with
       record
          Head              : Request_Access;
          Tail              : Request_Access;
@@ -316,6 +306,18 @@ private
          Timeout           : aliased Timers.Timer;
          --  Timer for managing request timeouts.
       end record;
+
+      overriding function Query_Output (Self : in out Manager) return Boolean;
+
+      overriding procedure Encode
+        (Self      : in out Manager;
+         Encoded   : in out uTUI.Code_Unit_Array;
+         Last      : in out uTUI.Natural_32;
+         Completed : out Boolean);
+
+      overriding procedure Output_Completed (Self : in out Manager);
+      --  Start timeouts for requests transmitted during the output operation
+      --  and still waiting for a response.
 
    end Requests;
 

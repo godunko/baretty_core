@@ -71,6 +71,41 @@ package body Requests is
    -- Encode --
    ------------
 
+   overriding procedure Encode
+     (Self      : in out Manager;
+      Encoded   : in out uTUI.Code_Unit_Array;
+      Last      : in out uTUI.Natural_32;
+      Completed : out Boolean)
+   is
+      Item    : Request_Access;
+      Success : Boolean := True;
+
+   begin
+      Completed := False;
+
+      while Self.Wait_Encoding /= null loop
+         Item := Self.Wait_Encoding;
+         Encode (Item.all, Encoded, Last, Success);
+
+         if not Success then
+            return;
+         end if;
+
+         if Self.Wait_Transmission = null then
+            Self.Wait_Transmission := Item;
+         end if;
+
+         Self.Wait_Encoding := Item.Next;
+         Item.State         := Wait_Transmission;
+      end loop;
+
+      Completed := True;
+   end Encode;
+
+   ------------
+   -- Encode --
+   ------------
+
    procedure Encode
      (Descriptor : Request_Descriptor;
       Encoded    : in out uTUI.Code_Unit_Array;
@@ -220,7 +255,7 @@ package body Requests is
    -- Output_Completed --
    ----------------------
 
-   procedure Output_Completed (Self : aliased in out Manager) is
+   overriding procedure Output_Completed (Self : in out Manager) is
       Now     : constant A0B.Time.Monotonic_Time := A0B.Time.Clock;
       Current : Request_Access := Self.Wait_Transmission;
 
@@ -356,41 +391,14 @@ package body Requests is
       end case;
    end Process_Timeout;
 
-   --------------------
-   -- Query_Requests --
-   --------------------
+   ------------------
+   -- Query_Output --
+   ------------------
 
-   procedure Query_Requests
-     (Self      : in out Manager;
-      Available : out Boolean;
-      Encoded   : in out uTUI.Code_Unit_Array;
-      Last      : in out uTUI.Natural_32;
-      Success   : in out Boolean)
-   is
-      Item : Request_Access;
-
+   overriding function Query_Output (Self : in out Manager) return Boolean is
    begin
-      Available := False;
-
-      while Self.Wait_Encoding /= null loop
-         Item := Self.Wait_Encoding;
-         --  Previous_Last := Last;
-         Encode (Item.all, Encoded, Last, Success);
-
-         if not Success then
-
-            return;
-         end if;
-
-         if Self.Wait_Transmission = null then
-            Self.Wait_Transmission := Item;
-         end if;
-
-         Self.Wait_Encoding := Item.Next;
-         Item.State         := Wait_Transmission;
-         Available          := True;
-      end loop;
-   end Query_Requests;
+      return Self.Wait_Encoding /= null;
+   end Query_Output;
 
    --------------------
    -- Update_Timeout --

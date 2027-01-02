@@ -163,17 +163,15 @@ package body uTUI.Application is
 
       Known_Output_Sources : constant
         array (Positive range <>) of Output_Sources.Output_Source_Access :=
-          [Self.Drawing_Manager'Unchecked_Access];
+          [Request_Manager'Access,
+           Self.Drawing_Manager'Unchecked_Access];
 
-      Token    : uTUI.Terminal.Input_Token;
-      Event    : uTUI.Events.Event;
-      Last     : Natural_32;
-      Success  : Boolean := True;
-      Deadline : A0B.Time.Monotonic_Time;
-      Callback : A0B.Callbacks.Callback;
-      Request_Available : Boolean;
-      Source_Active    : Boolean := False;
-      Output_Active    : Boolean := False;
+      Token         : uTUI.Terminal.Input_Token;
+      Event         : uTUI.Events.Event;
+      Success       : Boolean := True;
+      Deadline      : A0B.Time.Monotonic_Time;
+      Callback      : A0B.Callbacks.Callback;
+      Source_Active : Boolean := False;
 
    begin
       Requests.Enqueue
@@ -204,10 +202,6 @@ package body uTUI.Application is
             Source_Active := Output_Sinks.Query_Output
               (Self.Output_Manager,
                Active (Terminal_Output));
-
-         elsif Active (Terminal_Output) then
-            Output_Active := False;
-            Requests.Output_Completed (Request_Manager);
          end if;
 
          Active (Terminal_Output) := False;
@@ -263,7 +257,7 @@ package body uTUI.Application is
          --  Select the next source only after the current output operation
          --  and its final transfer have completed.
 
-         if not Source_Active and not Output_Active then
+         if not Source_Active then
             for Source of Known_Output_Sources loop
                if Output_Sources.Query_Output (Source.all) then
                   Output_Sinks.Service (Self.Output_Manager, Source);
@@ -273,28 +267,6 @@ package body uTUI.Application is
                   exit;
                end if;
             end loop;
-         end if;
-
-         --  Query requests after all event and drawing handlers, so requests
-         --  enqueued by a handler are considered before the loop can sleep.
-
-         if not Source_Active and not Output_Active then
-            Last := Self.Output_Buffer'First - 1;
-            Success := True;
-            Requests.Query_Requests
-              (Request_Manager,
-               Request_Available,
-               Self.Output_Buffer.all,
-               Last,
-               Success);
-
-            if Request_Available then
-               Output_Active := True;
-               uTUI.Terminal.IO.Output
-                 (Self.Output_Buffer.all,
-                  Last,
-                  On_Terminal_Output_Callbacks.Create);
-            end if;
          end if;
 
          Timers.Update_Wakeup (Timer_Manager, Active (Timer_Check));
