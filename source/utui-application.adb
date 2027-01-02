@@ -11,10 +11,7 @@ with A0B.Callbacks.Generic_Parameterless;
 with A0B.Time.Clock;
 
 with uTUI.Implementation.ANSI_Input_Parsers;
-with uTUI.Implementation.ANSI_Output_Encoders;
 with uTUI.Implementation.Generic_Atomic_Flags_8;
-with uTUI.Implementation.Render_Planners;
-with uTUI.Rectangles;
 with uTUI.Terminal.IO;
 
 package body uTUI.Application is
@@ -28,8 +25,7 @@ package body uTUI.Application is
       Terminal_Output,      --  Output completed
       Timer_Check,          --  Timer requires attention
       Sensor_Notification,  --  Server notification requested
-      Output_Check,         --  Output source can progress
-      Redraw_Check);        --  Redraw requested
+      Output_Check);        --  Output source can progress
 
    type Activities is
      array (Activity) of Boolean with Component_Size => 1, Size => 8;
@@ -40,9 +36,7 @@ package body uTUI.Application is
      new uTUI.Implementation.Generic_Atomic_Flags_8 (Activity, Activities);
 
    Input_Parser    : uTUI.Implementation.ANSI_Input_Parsers.ANSI_Input_Parser;
-   Encoder         : uTUI.Implementation.ANSI_Output_Encoders.Output_Encoder;
    Shell           : uTUI.Shells.Shell_Access;
-   Planner         : uTUI.Implementation.Render_Planners.Render_Planner;
    Sensor          : uTUI.Events.Sensor_Identifier;
    Wakeup          : aliased Wakeup_Flags.Flags;
    Active          : aliased Activities := [others => False];
@@ -51,9 +45,6 @@ package body uTUI.Application is
      A0B.Awaits.Create_Callback (Await);
    Timer_Manager   : aliased Timers.Manager;
    Request_Manager : aliased Requests.Manager (Timer_Manager'Access);
-   Known_Output_Sources : constant
-     array (Positive range <>) of Output_Sources.Output_Source_Access :=
-       [];
    Request         : array (1 .. 2) of aliased Requests.Request_Descriptor;
    Capabilities    : Terminal_Capabilities;
 
@@ -82,6 +73,12 @@ package body uTUI.Application is
    begin
       Cancel (Timer_Manager, Self);
    end Cancel_Timer;
+
+   -------------
+   -- Drawing --
+   -------------
+
+   package body Drawing is separate;
 
    --------------
    -- Finalize --
@@ -164,20 +161,19 @@ package body uTUI.Application is
    procedure Run (Self : in out Core_Application) is
       use type uTUI.Events.Event_Kind;
 
+      Known_Output_Sources : constant
+        array (Positive range <>) of Output_Sources.Output_Source_Access :=
+          [Self.Drawing_Manager'Unchecked_Access];
+
       Token    : uTUI.Terminal.Input_Token;
       Event    : uTUI.Events.Event;
       Last     : Natural_32;
       Success  : Boolean := True;
-      Viewport : uTUI.Rectangles.Rectangle;
-      Bounds   : uTUI.Rectangles.Rectangle;
-      Area     : uTUI.Rectangles.Rectangle;
       Deadline : A0B.Time.Monotonic_Time;
       Callback : A0B.Callbacks.Callback;
       Request_Available : Boolean;
       Source_Active    : Boolean := False;
       Output_Active    : Boolean := False;
-      Rendering_Active : Boolean := False;
-      Encoding_Active  : Boolean := False;
 
    begin
       Requests.Enqueue
@@ -264,13 +260,10 @@ package body uTUI.Application is
             Active (Sensor_Notification) := False;
          end if;
 
-         --  Select a source after handlers, before starting a new redraw.
-         --  An existing rendering pass retains its cursor and style state.
+         --  Select the next source only after the current output operation
+         --  and its final transfer have completed.
 
-         if not Source_Active
-           and not Output_Active
-           and not Rendering_Active
-         then
+         if not Source_Active and not Output_Active then
             for Source of Known_Output_Sources loop
                if Output_Sources.Query_Output (Source.all) then
                   Output_Sinks.Service (Self.Output_Manager, Source);
@@ -282,87 +275,10 @@ package body uTUI.Application is
             end loop;
          end if;
 
-         --  Continue a redraw only when the output buffer is available.
-
-         if not Source_Active and not Output_Active then
-            if not Rendering_Active then
-               Shell.Query_Draw
-                 (Viewport => Viewport,
-                  Bounds   => Bounds);
-               Active (Redraw_Check) := False;
-
-               if not uTUI.Rectangles.Is_Empty (Bounds) then
-                  --  Expand the left and right bounds to include neighbouring
-                  --  columns when available. It helps to correctly render wide
-                  --  characters that span multiple columns.
-                  --
-                  --  Encoder skip trailing half of wide characters if it is
-                  --  present in first column of the output area; as well as
-                  --  display wide characters when it is leading half is
-                  --  present in last column of the output area.
-
-                  Bounds.Left :=
-                    (if Bounds.Left > Viewport.Left then @ - 1 else @);
-
-                  Bounds.Right :=
-                    (if Bounds.Right < Viewport.Right then @ + 1 else @);
-
-                  Rendering_Active := True;
-                  uTUI.Implementation.Render_Planners.Initialize
-                    (Self     => Planner,
-                     Cells    => Self.Cell_Buffer.all,
-                     Canvas   => Self.Canvas,
-                     Viewport => Viewport,
-                     Target   => Bounds);
-               end if;
-            end if;
-
-            if Rendering_Active then
-               if not Encoding_Active then
-                  if uTUI.Implementation.Render_Planners.Next (Planner, Area)
-                  then
-                     Self.Cell_Buffer.all.Clear;
-                     Shell.Draw (Self.Canvas);
-                     uTUI.Implementation.ANSI_Output_Encoders.Configure
-                       (Encoder, Self.Cell_Buffer.all, Area);
-                     Encoding_Active := True;
-
-                  else
-                     Rendering_Active := False;
-                     Active (Redraw_Check) := True;
-                  end if;
-               end if;
-
-               if Encoding_Active then
-                  Last    := Self.Output_Buffer'First - 1;
-                  Success := True;
-                  uTUI.Implementation.ANSI_Output_Encoders.Encode
-                    (Self    => Encoder,
-                     Encoded => Self.Output_Buffer.all,
-                     Last    => Last,
-                     Success => Success);
-                  Encoding_Active :=
-                    not uTUI.Implementation.ANSI_Output_Encoders.Is_Complete
-                      (Encoder);
-
-                  if Last >= Self.Output_Buffer'First then
-                     Output_Active := True;
-                     uTUI.Terminal.IO.Output
-                       (Self.Output_Buffer.all,
-                        Last,
-                        On_Terminal_Output_Callbacks.Create);
-                  end if;
-               end if;
-            end if;
-         end if;
-
          --  Query requests after all event and drawing handlers, so requests
          --  enqueued by a handler are considered before the loop can sleep.
 
-         if not Source_Active
-           and not Output_Active
-           and not Rendering_Active
-         then
+         if not Source_Active and not Output_Active then
             Last := Self.Output_Buffer'First - 1;
             Success := True;
             Requests.Query_Requests
@@ -379,15 +295,6 @@ package body uTUI.Application is
                   Last,
                   On_Terminal_Output_Callbacks.Create);
             end if;
-         end if;
-
-         --  Keep only work that can progress without another callback.
-
-         if Source_Active or Output_Active then
-            Active (Redraw_Check) := False;
-
-         elsif Rendering_Active then
-            Active (Redraw_Check) := True;
          end if;
 
          Timers.Update_Wakeup (Timer_Manager, Active (Timer_Check));

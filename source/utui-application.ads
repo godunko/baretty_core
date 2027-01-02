@@ -14,6 +14,8 @@ private with A0B.Timer;
 private with uTUI.Canvases;
 with uTUI.Cell_Buffers;
 with uTUI.Events;
+private with uTUI.Implementation.ANSI_Output_Encoders;
+private with uTUI.Implementation.Render_Planners;
 with uTUI.Shells;
 
 package uTUI.Application is
@@ -317,12 +319,50 @@ private
 
    end Requests;
 
+   -------------
+   -- Drawing --
+   -------------
+
+   package Drawing is
+
+      --  Drawing manager for handling drawing operations.
+
+      type Drawing_Manager
+        (Cell_Buffer : not null access uTUI.Cell_Buffers.Static_Cell_Buffer)
+      is limited
+        new Output_Sources.Output_Source with private;
+
+   private
+
+      type Drawing_Manager
+        (Cell_Buffer : not null access uTUI.Cell_Buffers.Static_Cell_Buffer)
+      is limited new Output_Sources.Output_Source
+      with record
+         Canvas  : aliased uTUI.Canvases.Canvas (Cell_Buffer);
+         Encoder : uTUI.Implementation.ANSI_Output_Encoders.Output_Encoder;
+         Planner : uTUI.Implementation.Render_Planners.Render_Planner;
+      end record;
+
+      overriding function Query_Output
+        (Self : in out Drawing_Manager) return Boolean;
+
+      overriding procedure Encode
+        (Self      : in out Drawing_Manager;
+         Encoded   : in out uTUI.Code_Unit_Array;
+         Last      : in out uTUI.Natural_32;
+         Completed : out Boolean);
+
+      --  procedure Output_Completed
+      --    (Self : in out Drawing_Manager) is null;
+
+   end Drawing;
+
    type Core_Application
      (Cell_Buffer   : not null access uTUI.Cell_Buffers.Static_Cell_Buffer;
       Output_Buffer : not null access uTUI.Code_Unit_Array)
    is limited record
-      Canvas         : aliased uTUI.Canvases.Canvas (Cell_Buffer);
-      Output_Manager : Output_Sinks.Output_Manager (Output_Buffer);
+      Output_Manager  : Output_Sinks.Output_Manager (Output_Buffer);
+      Drawing_Manager : aliased Drawing.Drawing_Manager (Cell_Buffer);
    end record;
 
 end uTUI.Application;
