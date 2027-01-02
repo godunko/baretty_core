@@ -24,6 +24,7 @@ package body Output_Sinks is
          pragma Assert (Self.Source /= null and Self.Active);
 
          Self.Active := False;
+         Output_Sources.Transfer_Completed (Self.Source.all);
 
          if Self.Last then
             Output_Sources.Output_Completed (Self.Source.all);

@@ -84,6 +84,11 @@ private
       --  Encode the output from the source. `Completed` is set to `True` if
       --  the encoding is finished.
 
+      not overriding procedure Transfer_Completed
+        (Self : in out Output_Source) is null;
+      --  Notify the source after each buffer has been transmitted, before the
+      --  next Encode or the final Output_Completed notification.
+
       not overriding procedure Output_Completed
         (Self : in out Output_Source) is null;
       --  Notify the source once all data for the current output operation
